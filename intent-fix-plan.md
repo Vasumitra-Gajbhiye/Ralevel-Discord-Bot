@@ -141,7 +141,7 @@ Do these yourself; no prompt needed.
 - [x] **Production Redis (Coolify):** check whether persistence (AOF/RDB) is on. If it is, confirm the server's disk is encrypted, or turn persistence off; the data is only 7-day XP counters, so losing it on restart costs at most a few unflushed messages of XP. The form's "encrypting data at rest" answer must be true for everything you store.
 - [x] **Developer Portal → General Information:** Privacy Policy URL = `https://ralevel.com/legal/ralevel-bot/privacy-policy`, Terms of Service URL = the bot's ToS page.
 - [x] **Bot profile "About Me":** add the privacy policy link and "Use /privacy to opt out or delete your data". The form asks *where* users can find the policy.
-- [ ] **Rules or info channel:** add a line linking the privacy policy and mentioning `/privacy`.
+- [x] **Rules or info channel:** add a line linking the privacy policy and mentioning `/privacy`.
 
 ---
 
