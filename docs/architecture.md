@@ -120,7 +120,7 @@ connectDB(); // database.js — connects + seeds counters
 **3. Create Discord client.** The intents come from `resolveIntents()` in `utils/privilegedIntents.js`, controlled by [`PRIVILEGED_INTENTS`](environment-variables.md#privileged_intents):
 
 ```javascript
-const intentConfig = await resolveIntents();
+const intentConfig = resolveIntents();
 client = new Client({ intents: intentConfig.intents, partials: [Partials.Channel] });
 ```
 
@@ -132,7 +132,7 @@ client = new Client({ intents: intentConfig.intents, partials: [Partials.Channel
 | `GuildMembers` (privileged, optional) | Welcome system (member-join events) |
 | `MessageContent` (privileged, optional) | Thank-you detection, `/purge` content filters, staff thread relays |
 
-Systems check `hasMessageContent(client)` / `hasGuildMembers(client)` and degrade when a privileged intent is off.
+In `auto` mode, startup tries both privileged intents first and rebuilds the client with progressively different combinations if the gateway rejects them with 4014. Systems check `hasMessageContent(client)` / `hasGuildMembers(client)` and degrade when a privileged intent is off.
 
 **4. Load slash commands**
 

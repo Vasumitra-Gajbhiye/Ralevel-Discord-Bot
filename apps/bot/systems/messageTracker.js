@@ -43,9 +43,13 @@ async function handleMessageTracker(message) {
       userId,
       isBooster,
     });
-    await pipeline.exec();
+    const results = await pipeline.exec();
+    // ioredis pipelines resolve with individual command errors in their results.
+    for (const [error] of results) {
+      if (error) throw error;
+    }
   } catch (err) {
-    console.error("Redis error:", err);
+    console.error("[messageTracker] Failed to track XP message:", err);
   }
 }
 

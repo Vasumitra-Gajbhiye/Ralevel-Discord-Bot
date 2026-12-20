@@ -1,5 +1,4 @@
 const {
-  ApplicationFlags,
   GatewayIntentBits,
   IntentsBitField,
 } = require("discord.js");
@@ -55,25 +54,8 @@ async function testGetMode() {
   });
 }
 
-function testGrantedFromFlags() {
-  const none = intents.grantedFromFlags(0);
-  assert(!none.members && !none.messageContent, "no flags should grant nothing");
-
-  const limited = intents.grantedFromFlags(
-    ApplicationFlags.GatewayGuildMembersLimited |
-      ApplicationFlags.GatewayMessageContentLimited
-  );
-  assert(limited.members && limited.messageContent, "limited flags should grant");
-
-  const contentOnly = intents.grantedFromFlags(ApplicationFlags.GatewayMessageContent);
-  assert(
-    !contentOnly.members && contentOnly.messageContent,
-    "intents should be granted independently"
-  );
-}
-
-async function testResolveIntents() {
-  const forcedOff = await intents.resolveIntents({ mode: "false" });
+function testResolveIntents() {
+  const forcedOff = intents.resolveIntents({ mode: "false" });
   assert(
     !forcedOff.intents.includes(GatewayIntentBits.MessageContent) &&
       !forcedOff.intents.includes(GatewayIntentBits.GuildMembers),
@@ -84,33 +66,19 @@ async function testResolveIntents() {
     "base intents should always be requested"
   );
 
-  const forcedOn = await intents.resolveIntents({ mode: "true" });
+  const forcedOn = intents.resolveIntents({ mode: "true" });
   assert(
     forcedOn.intents.includes(GatewayIntentBits.MessageContent) &&
       forcedOn.intents.includes(GatewayIntentBits.GuildMembers),
     "true should request both privileged intents"
   );
 
-  const auto = await intents.resolveIntents({
-    mode: "auto",
-    fetchFlags: async () => ApplicationFlags.GatewayGuildMembersLimited,
-  });
+  const auto = intents.resolveIntents({ mode: "auto" });
   assert(
-    auto.granted.members && !auto.granted.messageContent,
-    "auto should follow application flags"
-  );
-
-  const failed = await withMutedWarnings(() =>
-    intents.resolveIntents({
-      mode: "auto",
-      fetchFlags: async () => {
-        throw new Error("network down");
-      },
-    })
-  );
-  assert(
-    !failed.granted.members && !failed.granted.messageContent,
-    "auto lookup failure should fall back to no privileged intents"
+    auto.granted.members && auto.granted.messageContent &&
+      auto.intents.includes(GatewayIntentBits.GuildMembers) &&
+      auto.intents.includes(GatewayIntentBits.MessageContent),
+    "auto must request both intents without depending on application flags"
   );
 }
 
@@ -137,51 +105,30 @@ function testDescribeAndErrors() {
 
 function testFallbackDecision() {
   const disallowed = { code: 4014 };
-  const both = { members: true, messageContent: true };
-  const none = { members: false, messageContent: false };
+  const both = intents.resolveIntents({ mode: "auto" });
+  const contentOnly = intents.nextIntentConfig(disallowed, both);
+  const membersOnly = intents.nextIntentConfig(new Error("Used disallowed intents"), contentOnly);
+  const fallback = intents.nextIntentConfig(disallowed, membersOnly);
 
-  assert(
-    intents.shouldRetryWithoutPrivilegedIntents(disallowed, { mode: "auto", granted: both }),
-    "auto should retry when Discord refuses granted intents"
-  );
-  assert(
-    intents.shouldRetryWithoutPrivilegedIntents(
-      new Error("Used disallowed intents"),
-      { mode: "auto", granted: { members: false, messageContent: true } }
-    ),
-    "auto should retry when only one privileged intent was requested"
-  );
-  assert(
-    !intents.shouldRetryWithoutPrivilegedIntents(disallowed, { mode: "true", granted: both }),
-    "true should not retry (operator asked for the intents)"
-  );
-  assert(
-    !intents.shouldRetryWithoutPrivilegedIntents(disallowed, { mode: "auto", granted: none }),
-    "should not retry when no privileged intents were requested"
-  );
-  assert(
-    !intents.shouldRetryWithoutPrivilegedIntents(new Error("Invalid token"), {
-      mode: "auto",
-      granted: both,
-    }),
-    "other login errors should not trigger a retry"
-  );
-
-  const fallback = intents.withoutPrivilegedIntents({ mode: "auto", granted: both });
-  assert(
-    fallback.mode === "auto" && !fallback.granted.members && !fallback.granted.messageContent,
-    "fallback should grant no privileged intents"
-  );
-  assert(
-    !fallback.intents.includes(GatewayIntentBits.MessageContent) &&
-      !fallback.intents.includes(GatewayIntentBits.GuildMembers) &&
-      fallback.intents.includes(GatewayIntentBits.Guilds),
-    "fallback should request only base intents"
-  );
-  assert(
-    !intents.shouldRetryWithoutPrivilegedIntents(disallowed, fallback),
-    "fallback config should never retry again"
-  );
+  for (const [config, members, messageContent] of [
+    [contentOnly, false, true],
+    [membersOnly, true, false],
+    [fallback, false, false],
+  ]) {
+    assert(config.mode === "auto" && config.refused, "fallback should retain mode and refusal");
+    assert(config.granted.members === members && config.granted.messageContent === messageContent,
+      "fallback should try each privileged intent independently before dropping both");
+    assert(config.intents.includes(GatewayIntentBits.GuildMembers) === members &&
+      config.intents.includes(GatewayIntentBits.MessageContent) === messageContent,
+      "fallback client should request exactly the selected privileged intents");
+    for (const base of [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.DirectMessages]) {
+      assert(config.intents.includes(base), "every fallback should preserve the base intents");
+    }
+  }
+  assert(!intents.nextIntentConfig(disallowed, fallback), "fallback attempts must terminate");
+  assert(!intents.nextIntentConfig(disallowed, intents.resolveIntents({ mode: "true" })), "true should never retry");
+  assert(!intents.nextIntentConfig(disallowed, intents.resolveIntents({ mode: "false" })), "false should never retry");
+  assert(!intents.nextIntentConfig(new Error("Invalid token"), both), "other errors should never retry");
 
   const summary = intents.describeIntents(fallback);
   assert(
@@ -189,7 +136,7 @@ function testFallbackDecision() {
     "fallback summary should say Discord refused the intents"
   );
   assert(
-    !intents.describeIntents({ mode: "auto", granted: none }).includes("refused"),
+    !intents.describeIntents({ mode: "auto", granted: both.granted }).includes("refused"),
     "normal summary should not mention a refusal"
   );
 }
@@ -293,8 +240,7 @@ async function testPurgeContentFilters() {
 
 async function main() {
   await testGetMode();
-  testGrantedFromFlags();
-  await testResolveIntents();
+  testResolveIntents();
   testDescribeAndErrors();
   testFallbackDecision();
   testClientIntentChecks();

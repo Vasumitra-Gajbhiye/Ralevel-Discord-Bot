@@ -49,18 +49,18 @@ Used in: `index.js`, `scripts/deploy-commands.js`, `scripts/migrateWarnings.js`,
 |                |                                                                                                                         |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | **Purpose**    | Whether the bot requests the privileged **Server Members** and **Message Content** gateway intents                      |
-| **Values**     | `auto` (default): request only what Discord has granted the app · `true`: always request both · `false`: request neither |
+| **Values**     | `auto` (default): request both and fall back on gateway rejection · `true`: require both · `false`: request neither |
 | **Required**   | No                                                                                                                      |
 | **If missing** | Treated as `auto`                                                                                                       |
 
-At startup the bot logs which intents are on, e.g. `[intents] mode=auto members=off messageContent=off — degraded: ...`. `auto` reads the app's flags from `GET /applications/@me`; if that lookup fails it starts without privileged intents. After Discord grants the intents, restart the bot and `auto` picks them up.
+At startup the bot logs the intents requested on each connection attempt. After a successful login, it logs the active intents, e.g. `[intents] mode=auto members=on messageContent=on`. Application flags from `GET /applications/@me` can omit approved intents, so `auto` uses the gateway connection to establish which intents work. After Discord grants the intents, restart the bot and `auto` picks them up.
 
 Without the intents:
 
 - **Server Members off:** welcome messages are paused (no member-join events).
 - **Message Content off:** rep from thank-you messages stops, `/purge` content filters (`links`, `keyword`, `attachments`, `embeds`, `images`) return an error, and sticky reposts count messages instead of lines. Staff replies in modmail / mod-DM threads must **@mention the bot** to be relayed; other staff messages get a "Not delivered" notice (throttled to once per thread every 10 minutes).
 
-The app flags can show an intent as granted (including the *Limited* flags) while Discord still refuses it at login, for example when the app is over the 10,000-user threshold without approved intent review. In `auto` mode the bot then logs a warning, rebuilds the client without privileged intents and logs in again, so it keeps running in degraded mode instead of crash-looping. The startup line then reads `[intents] mode=auto members=off messageContent=off (Discord refused the privileged intents with 4014) — degraded: ...`.
+If Discord refuses a connection with 4014, `auto` tries Message Content alone, then Server Members alone, then neither privileged intent. Each attempt uses a fresh client. The successful startup line indicates which intents work and includes `(Discord refused an earlier intent combination with 4014)` when fallback was needed. The bot keeps all standard intents throughout.
 
 With `true` and the intents not granted, login fails with 4014 and the bot exits with an explanation; it does not fall back, because you asked for the intents explicitly (see [Troubleshooting](troubleshooting.md#error-used-disallowed-intents)).
 
