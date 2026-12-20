@@ -194,11 +194,39 @@ async function testHandleMessageTrackerBoosterFlag() {
   );
 }
 
+async function testPipelineCommandErrorIsLogged() {
+  const error = new Error("WRONGTYPE");
+  const logs = [];
+  const originalError = console.error;
+  console.error = (...args) => logs.push(args);
+  try {
+    await withReloadedMessageTracker(
+      (redisModule) => {
+        redisModule.pipeline = () => ({
+          hincrby() {},
+          hset() {},
+          expire() {},
+          async exec() {
+            return [[error, null], [null, 1], [null, 1], [null, 1]];
+          },
+        });
+      },
+      async ({ handleMessageTracker }) => {
+        await handleMessageTracker(createMockMessage());
+        assert(logs.some((args) => args.includes(error)), "pipeline command errors should be logged");
+      }
+    );
+  } finally {
+    console.error = originalError;
+  }
+}
+
 async function main() {
   testNoSequentialDirectRedisCalls();
   testBuildMessageTrackerPipelineCommands();
   await testHandleMessageTrackerUsesSinglePipeline();
   await testHandleMessageTrackerBoosterFlag();
+  await testPipelineCommandErrorIsLogged();
 
   await require("../redis").quit();
 

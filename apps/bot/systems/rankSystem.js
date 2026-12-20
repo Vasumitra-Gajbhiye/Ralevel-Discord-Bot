@@ -53,7 +53,10 @@ async function handleRanks(client, guildId, users, options = {}) {
     const announceChannelId = getChannelId(channelKey);
     const channel =
       announce && announceChannelId
-        ? await guild.channels.fetch(announceChannelId).catch(() => null)
+        ? await guild.channels.fetch(announceChannelId).catch((err) => {
+            console.error("[rankSystem] Failed to fetch level-up channel:", err);
+            return null;
+          })
         : null;
 
     const ALL_RANK_ROLE_IDS = getRanks()
@@ -61,13 +64,25 @@ async function handleRanks(client, guildId, users, options = {}) {
       .filter(Boolean);
 
     async function processRankChange({ userId, newRank }) {
-      const member = await guild.members.fetch(userId).catch(() => null);
+      const member = await guild.members.fetch(userId).catch((err) => {
+        // Members may leave between sending a message and an XP flush.
+        if (err?.code !== 10007) {
+          console.error("[rankSystem] Failed to fetch member:", err);
+        }
+        return null;
+      });
       if (!member) return;
 
-      await member.roles.remove(ALL_RANK_ROLE_IDS).catch(() => {});
+      await member.roles.remove(ALL_RANK_ROLE_IDS).catch((err) => {
+        console.error("[rankSystem] Failed to remove previous rank roles:", err);
+      });
       const newRoleId = resolveRankRoleId(newRank);
       if (newRoleId) {
-        await member.roles.add(newRoleId).catch(() => {});
+        await member.roles.add(newRoleId).catch((err) => {
+          console.error("[rankSystem] Failed to add rank role:", err);
+        });
+      } else if (newRank.roleKey) {
+        console.warn(`[rankSystem] No Discord role configured for ${newRank.roleKey}`);
       }
 
       if (!channel) return;
@@ -78,7 +93,9 @@ async function handleRanks(client, guildId, users, options = {}) {
             role?.name || "Unknown Role"
           }**`,
         )
-        .catch(() => {});
+        .catch((err) => {
+          console.error("[rankSystem] Failed to send level-up announcement:", err);
+        });
     }
 
     for (let i = 0; i < rankChanges.length; i += RANK_UPDATE_CONCURRENCY) {
