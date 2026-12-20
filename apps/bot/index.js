@@ -34,8 +34,7 @@ const {
   resolveIntents,
   describeIntents,
   isDisallowedIntentsError,
-  shouldRetryWithoutPrivilegedIntents,
-  withoutPrivilegedIntents,
+  nextIntentConfig,
   explainDisallowedIntents,
 } = require("./utils/privilegedIntents");
 
@@ -44,7 +43,6 @@ let client;
 // Builds a client and wires every client-bound system to it. Kept separate from
 // start() so a refused login can rebuild everything against a new client.
 async function connect(intentConfig) {
-  console.log(describeIntents(intentConfig));
   client = new Client({
     intents: intentConfig.intents,
     partials: [Partials.Channel],
@@ -78,6 +76,7 @@ async function connect(intentConfig) {
   channelDirectorySystem(client);
 
   await client.login(process.env.TOKEN);
+  console.log(describeIntents(intentConfig));
 
   // These start timers immediately rather than on "ready", so they wait for a
   // successful login and never keep running against a refused client.
@@ -89,14 +88,19 @@ async function connect(intentConfig) {
 
 async function connectWithFallback(intentConfig) {
   try {
+    const { members, messageContent } = intentConfig.granted;
+    console.log(
+      `[intents] Connecting: mode=${intentConfig.mode} members=${members} messageContent=${messageContent}`
+    );
     await connect(intentConfig);
   } catch (err) {
-    if (shouldRetryWithoutPrivilegedIntents(err, intentConfig)) {
+    const next = nextIntentConfig(err, intentConfig);
+    if (next) {
       console.warn(
-        "[intents] Discord refused the privileged intents (4014) despite the application flags; retrying without them."
+        "[intents] Discord refused the requested intents (4014); trying the next combination."
       );
-      client.destroy();
-      return connectWithFallback(withoutPrivilegedIntents(intentConfig));
+      await client.destroy();
+      return connectWithFallback(next);
     }
     if (!isDisallowedIntentsError(err)) throw err;
     console.error(explainDisallowedIntents(intentConfig));
@@ -117,9 +121,8 @@ async function start() {
   }
   startCommandSyncServer();
 
-  // Resolved before the client is built so PRIVILEGED_INTENTS=auto can drop
-  // intents Discord hasn't granted instead of failing login with 4014.
-  await connectWithFallback(await resolveIntents());
+  // Request intents on the gateway and keep as many as Discord accepts.
+  await connectWithFallback(resolveIntents());
 }
 
 function shutdown(signal) {

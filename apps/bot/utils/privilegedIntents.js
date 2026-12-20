@@ -1,14 +1,10 @@
 const {
-  ApplicationFlags,
   GatewayCloseCodes,
   GatewayIntentBits,
-  REST,
-  Routes,
 } = require("discord.js");
 
 // PRIVILEGED_INTENTS controls the Server Members + Message Content intents:
-//   auto  (default) — request only what Discord has granted this application;
-//                     if login still fails with 4014, retry without them
+//   auto  (default) — request both; on 4014 try each individually, then neither
 //   true            — always request both (login fails with 4014 if not granted)
 //   false           — never request them; dependent features degrade
 const MODES = new Set(["auto", "true", "false"]);
@@ -26,21 +22,6 @@ function getMode(raw = process.env.PRIVILEGED_INTENTS) {
   return "auto";
 }
 
-function grantedFromFlags(flags) {
-  const value = Number(flags) || 0;
-  const hasAny = (...bits) => bits.some((bit) => (value & bit) === bit);
-  return {
-    members: hasAny(
-      ApplicationFlags.GatewayGuildMembers,
-      ApplicationFlags.GatewayGuildMembersLimited
-    ),
-    messageContent: hasAny(
-      ApplicationFlags.GatewayMessageContent,
-      ApplicationFlags.GatewayMessageContentLimited
-    ),
-  };
-}
-
 function buildIntents(granted) {
   const intents = [...BASE_INTENTS];
   if (granted.members) intents.push(GatewayIntentBits.GuildMembers);
@@ -48,33 +29,10 @@ function buildIntents(granted) {
   return intents;
 }
 
-async function fetchApplicationFlags(token) {
-  const rest = new REST({ version: "10" }).setToken(token);
-  const app = await rest.get(Routes.currentApplication());
-  return app?.flags;
-}
-
-async function resolveIntents({
-  mode = getMode(),
-  token = process.env.TOKEN,
-  fetchFlags = fetchApplicationFlags,
-} = {}) {
-  let granted;
-  if (mode === "true") {
-    granted = { members: true, messageContent: true };
-  } else if (mode === "false") {
-    granted = { members: false, messageContent: false };
-  } else {
-    try {
-      granted = grantedFromFlags(await fetchFlags(token));
-    } catch (err) {
-      console.warn(
-        `[intents] Could not read application flags (${err.message}); starting without privileged intents.`
-      );
-      granted = { members: false, messageContent: false };
-    }
-  }
-
+function resolveIntents({ mode = getMode() } = {}) {
+  // Application flags can omit approved intents. Let the gateway confirm access.
+  const enabled = mode !== "false";
+  const granted = { members: enabled, messageContent: enabled };
   return { mode, granted, intents: buildIntents(granted) };
 }
 
@@ -92,7 +50,7 @@ function describeIntents({ mode, granted, refused = false }) {
 
   const summary =
     `[intents] mode=${mode} members=${onOff(granted.members)} messageContent=${onOff(granted.messageContent)}` +
-    (refused ? " (Discord refused the privileged intents with 4014)" : "");
+    (refused ? " (Discord refused an earlier intent combination with 4014)" : "");
   return degraded.length ? `${summary} — degraded: ${degraded.join(", ")}` : summary;
 }
 
@@ -103,19 +61,24 @@ function isDisallowedIntentsError(err) {
   );
 }
 
-// Only auto mode falls back: with PRIVILEGED_INTENTS=true the operator asked for
-// the intents explicitly. If none were requested, a retry would be identical.
-function shouldRetryWithoutPrivilegedIntents(err, { mode, granted }) {
-  return (
-    mode === "auto" &&
-    (granted.members || granted.messageContent) &&
-    isDisallowedIntentsError(err)
-  );
-}
+// 4014 does not identify the rejected intent. Try Message Content first since
+// it supports several systems, then Server Members alone, then base intents.
+// Each combination is attempted at most once, and only in auto mode.
+function nextIntentConfig(err, { mode, granted }) {
+  if (mode !== "auto" || !isDisallowedIntentsError(err)) return null;
 
-function withoutPrivilegedIntents({ mode }) {
-  const granted = { members: false, messageContent: false };
-  return { mode, granted, intents: buildIntents(granted), refused: true };
+  let next;
+  if (granted.members && granted.messageContent) {
+    next = { members: false, messageContent: true };
+  } else if (granted.messageContent) {
+    next = { members: true, messageContent: false };
+  } else if (granted.members) {
+    next = { members: false, messageContent: false };
+  } else {
+    return null;
+  }
+
+  return { mode, granted: next, intents: buildIntents(next), refused: true };
 }
 
 function explainDisallowedIntents({ mode, granted }) {
@@ -149,13 +112,11 @@ function hasGuildMembers(client) {
 
 module.exports = {
   getMode,
-  grantedFromFlags,
   buildIntents,
   resolveIntents,
   describeIntents,
   isDisallowedIntentsError,
-  shouldRetryWithoutPrivilegedIntents,
-  withoutPrivilegedIntents,
+  nextIntentConfig,
   explainDisallowedIntents,
   hasMessageContent,
   hasGuildMembers,
