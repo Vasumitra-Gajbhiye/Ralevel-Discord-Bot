@@ -108,6 +108,8 @@ export type GuildConfigData = {
   definitions: DefinitionsConfig;
   examLocking: ExamLockingConfig;
   study: StudyConfig;
+  /** Sent back with `study` so the API can refuse an outdated save; missing means 0 */
+  studyRevision?: number;
   qotd: {
     reminderTemplate: string;
   };
@@ -124,6 +126,9 @@ export type GuildConfigData = {
   };
   updatedAt?: string;
 };
+
+/** The settings were changed elsewhere after this page loaded them; nothing was saved. */
+export class ConfigConflictError extends Error {}
 
 export function useGuildConfig() {
   const [config, setConfig] = useState<GuildConfigData | null>(null);
@@ -161,6 +166,7 @@ export function useGuildConfig() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(patch),
       });
+      if (res.status === 409) throw new ConfigConflictError((await res.json()).error);
       if (!res.ok) throw new Error(await res.text());
       const data = await res.json();
       setConfig(data);
