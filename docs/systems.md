@@ -1057,7 +1057,13 @@ Recheck timetables every month. After 45 days members see a warning on them. A s
 
 **Purpose:** a member enters an exam time their centre gave them and gets a DM before it. The bot never suggests a date, fills one in or signs anyone up. It uses nothing from exam locks or the timetable finder.
 
-**Time zones:** Node's built-in `Intl`. Only region/city names are taken, because short names such as IST mean several places. The moment is worked out when the reminder is saved. If a country changes its clocks after that, the member has to correct it.
+**Time zones:** only region/city names are taken, because short names such as IST mean several places. The clock times come from `moment-timezone`, which carries its own copy of the IANA data, because Node's copy can be a year behind. The moment is worked out when the reminder is saved. If a country changes its clocks after that, the member has to correct it.
+
+**Updating the time zone data:** the bot can't tell that a newer IANA release exists, so check [the IANA news](https://data.iana.org/time-zones/tzdb/NEWS) a few times a year and before each exam series.
+
+1. Run `pnpm --filter @ralevel/bot update moment-timezone`. `node -p "require('moment-timezone').tz.dataVersion"` in `apps/bot` prints the release it carries
+2. Add each zone whose future times changed to `RULES_SINCE` in `utils/reminderTimes.js`, with that release. With older data the bot refuses that zone instead of guessing
+3. Run `pnpm --filter @ralevel/bot verify:study-reminders`
 
 **When a DM is sent**
 
