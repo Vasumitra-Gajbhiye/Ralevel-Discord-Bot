@@ -48,6 +48,7 @@
     "check:resource-links": "node scripts/check-resource-links.js",
     "verify:privileged-intents": "node scripts/verify-privileged-intents.js",
     "verify:privacy": "node scripts/verify-privacy.js",
+    "verify:privacy-policy": "node scripts/verify-privacy-policy.js",
     "verify:command-limits": "node scripts/verify-command-limits.js",
     "seed:guild-config": "node scripts/seed-guild-config.js",
     "seed:definitions": "node scripts/seed-definitions.js",
