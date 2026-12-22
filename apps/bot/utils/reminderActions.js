@@ -96,7 +96,12 @@ function checkForm(typed, { userId, alertCode, target, now }) {
   if (problem === "date") return fail("I couldn't read that date. Write it as year-month-day, like `2027-05-12`.");
   if (problem === "time") return fail("I couldn't read that time. Use the 24-hour clock, like `09:00` or `13:30`.");
 
-  const { zone, suggestions } = findTimeZone(typed.zone);
+  const { zone, suggestions, outdated } = findTimeZone(typed.zone);
+  if (outdated) {
+    return fail(
+      `My clock data for ${outdated} is out of date, so I could get the time wrong. Please tell the moderators.`,
+    );
+  }
   if (!zone) {
     return suggestions.length
       ? fail("That isn't a full time zone name. Is it one of these?", suggestions)

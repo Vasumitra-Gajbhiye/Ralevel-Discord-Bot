@@ -15,6 +15,7 @@ const {
   ExamReminder, REMINDER_CLAIM_MS, REMINDER_LIMIT,
   createReminder, deleteReminderData, listReminders, updateReminder,
 } = require("@ralevel/db");
+const moment = require("moment-timezone");
 const { getCommandCatalog } = require("@ralevel/shared/commandCatalog");
 const { fakeCollection } = require("./helpers/fakeCollection");
 const { buildChoiceId, parseReminderId } = require("../utils/reminderMessages");
@@ -145,9 +146,10 @@ function testZones() {
   assert(!times.findTimeZone("IST").suggestions.length, "an abbreviation isn't");
 }
 
+const at = (date, time, zone) =>
+  times.findMoments(times.readLocalTime(date, time).local, zone).map((d) => d.toISOString().slice(0, 16));
+
 function testMoments() {
-  const at = (date, time, zone) =>
-    times.findMoments(times.readLocalTime(date, time).local, zone).map((d) => d.toISOString().slice(0, 16));
   assert(at("2027-05-12", "09:00", "Asia/Kolkata").join() === "2027-05-12T03:30", "half-hour offset");
   assert(at("2027-05-12", "09:00", "Asia/Kathmandu").join() === "2027-05-12T03:15", "quarter-hour offset");
   assert(at("2027-06-01", "00:15", "Pacific/Auckland").join() === "2027-05-31T12:15", "another day in UTC");
@@ -167,6 +169,44 @@ function testMoments() {
   for (const bad of ["9", "9am", "24:00", "09:60", "9.00", "", null]) {
     assert(times.readLocalTime("2027-05-12", bad).problem === "time", `${bad} isn't a time`);
   }
+}
+
+/** Rules that changed in 2026. The times are from IANA 2026f. */
+function testNewRules() {
+  for (const [zone, date, utc, offset] of [
+    ["America/Vancouver", "2027-01-12", "16:00", "UTC-7"],
+    ["America/Edmonton", "2027-01-12", "15:00", "UTC-6"],
+    ["America/Inuvik", "2027-01-12", "15:00", "UTC-6"],
+    ["America/Winnipeg", "2027-01-12", "14:00", "UTC-5"],
+    ["America/Havana", "2027-01-12", "13:00", "UTC-4"],
+    ["Africa/Casablanca", "2027-05-12", "09:00", "UTC+0"],
+  ]) {
+    assert(times.findTimeZone(zone).zone === zone, `${zone} can be used`);
+    const moments = at(date, "09:00", zone);
+    assert(moments.join() === `${date}T${utc}`, `${zone}: 09:00 is ${utc} UTC, got ${moments}`);
+    const exam = new Date(`${date}T${utc}Z`);
+    const shown = `${times.formatLocal(exam, zone)} ${times.formatOffset(exam, zone)}`;
+    assert(shown.endsWith(` 09:00 ${offset}`), `${zone} is shown as it was typed: ${shown}`);
+    assert(times.toFormValues(exam, zone).time === "09:00", `${zone} goes back into the form`);
+  }
+  assert(!at("2027-03-28", "03:30", "Europe/Chisinau").length, "Moldova's clocks change at 03:00");
+}
+
+/** Intl picks a zone's name and moment-timezone its clock, so they have to agree. */
+function testZoneNames() {
+  const start = Date.UTC(2026, 11, 1);
+  let checked = 0;
+  for (const name of moment.tz.names()) {
+    const { zone } = times.findTimeZone(name);
+    if (!zone) continue;
+    checked += 1;
+    for (let day = 0; day < 730; day += 1) {
+      const ms = start + day * DAY;
+      const [typed, used] = [name, zone].map((z) => moment.tz.zone(z).utcOffset(ms));
+      assert(typed === used, `${name} and ${zone} have the same clock on day ${day}`);
+    }
+  }
+  assert(checked > 400, `nearly every zone can be used, got ${checked}`);
 }
 
 function testCustomIds() {
@@ -298,6 +338,32 @@ async function testClockChanges() {
   assert(only().startsAt.toISOString() === "2027-10-31T01:30:00.000Z", "and is what is saved");
   const change = await press(await choose(await run(), `${only()._id}.1`), "Change");
   assert(change.inputs.find((i) => i.custom_id === "time").value === "01:30", "it reads back as the centre's time");
+}
+
+/** An older data release than the zone's current rules. */
+async function testOutdatedData() {
+  start();
+  now = new Date("2026-12-22T00:00:00Z");
+  const typed = { date: "2027-01-12", zone: "america/vancouver" };
+  const preview = await fill(typed);
+  assert(textOf(preview).includes("America/Vancouver, UTC-7"), "fine with current data");
+
+  const { dataVersion } = moment.tz;
+  try {
+    moment.tz.dataVersion = "2025c";
+    failsWith(await fill(typed), "clock data for America/Vancouver is out of date");
+    failsWith(await press(preview, "Turn on reminder"), "isn't available anymore");
+    assert(textOf(await fill()).includes("Asia/Kolkata, UTC+5:30"), "other zones still work");
+    moment.tz.dataVersion = "2026b";
+    assert(times.findTimeZone("America/Vancouver").zone, "Vancouver's rules came in 2026b");
+    assert(times.findTimeZone("America/Winnipeg").outdated, "Winnipeg's came later");
+    for (const old of ["2025a", undefined]) {
+      moment.tz.dataVersion = old;
+      failsWith(await fill(), "clock data for Asia/Kolkata is out of date");
+    }
+  } finally {
+    moment.tz.dataVersion = dataVersion;
+  }
 }
 
 async function testLimit() {
@@ -760,8 +826,8 @@ async function main() {
   require("../systems/commands")(client);
   examRemindersSystem(client);
   for (const test of [
-    testZones, testMoments, testCustomIds,
-    testCreate, testAlerts, testProblems, testOldPreview, testClockChanges, testLimit, testManage,
+    testZones, testMoments, testNewRules, testZoneNames, testCustomIds,
+    testCreate, testAlerts, testProblems, testOldPreview, testClockChanges, testOutdatedData, testLimit, testManage,
     testDelivery, testTwoWorkers, testRestarts, testDiscordAnswers, testMissedWindows, testLastMoment, testLeaving, testLeaveEvent, testLeftWhileOffline, testSubjects,
     testOwnership, testAccess, testErrors, testLogs,
   ]) {
