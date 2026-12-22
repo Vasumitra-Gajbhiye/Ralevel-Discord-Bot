@@ -3,6 +3,7 @@
  * state before a reminder is saved is in the custom ID and the message it is on, so
  * they keep working after a restart.
  */
+const { GatewayDispatchEvents } = require("discord.js");
 const { deleteMemberReminders } = require("@ralevel/db");
 const {
   GONE,
@@ -19,6 +20,7 @@ const {
   turnOn,
 } = require("../utils/reminderActions");
 const { logReminderError, sendDueReminders } = require("../utils/reminderDelivery");
+const { createLeaverCheck } = require("../utils/reminderLeavers");
 const { REMINDER_PREFIX, parseReminderId, readTarget } = require("../utils/reminderMessages");
 
 const SWEEP_INTERVAL_MS = 30_000;
@@ -93,16 +95,21 @@ function examRemindersSystem(client) {
     if (isOurs) await runSafely(interaction, () => handleInteraction(interaction));
   });
 
-  // Needs the members intent. Without it, the check before each DM finds out.
-  client.on("guildMemberRemove", (member) =>
-    deleteMemberReminders({ guildId: member.guild.id, userId: member.id }).catch((err) =>
+  // Discord's own event, because discord.js drops guildMemberRemove for anyone it
+  // hasn't cached. Needs the members intent. The leaver check below finds the rest.
+  client.ws.on(GatewayDispatchEvents.GuildMemberRemove, ({ guild_id: guildId, user }) =>
+    deleteMemberReminders({ guildId, userId: user.id }).catch((err) =>
       logReminderError("Deleting a former member's reminders", err),
     ),
   );
 }
 
 function startReminderSweeper(client) {
-  setInterval(() => sendDueReminders(client), SWEEP_INTERVAL_MS).unref();
+  const deleteLeaversReminders = createLeaverCheck();
+  setInterval(() => {
+    sendDueReminders(client);
+    deleteLeaversReminders(client);
+  }, SWEEP_INTERVAL_MS).unref();
 }
 
 module.exports = { examRemindersSystem, openReminders, startReminderSweeper };

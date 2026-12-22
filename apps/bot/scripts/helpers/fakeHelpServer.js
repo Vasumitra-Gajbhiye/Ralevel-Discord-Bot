@@ -287,6 +287,8 @@ const client = {
   guilds: { cache: { get: (id) => (id === GUILD ? world.guild : undefined) } },
   channels: { fetch: (id) => world.guild.channels.fetch(id) },
   on: (event, handler) => (listeners[event] ??= []).push(handler),
+  // Discord's own events, by their gateway names
+  ws: { on: (event, handler) => (listeners[event] ??= []).push(handler) },
 };
 const emit = (event, ...args) => Promise.all((listeners[event] ?? []).map((fn) => fn(...args)));
 
