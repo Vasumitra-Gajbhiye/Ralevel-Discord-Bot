@@ -1632,7 +1632,7 @@
           {
             "type": 1,
             "name": "delete-my-data",
-            "description": "Delete your XP, message count, reputation and poll votes.",
+            "description": "Delete your XP, message count, reputation, poll votes and exam reminders.",
             "options": []
           }
         ],
@@ -2541,6 +2541,12 @@
                 "max_length": 50
               }
             ]
+          },
+          {
+            "type": 1,
+            "name": "reminders",
+            "description": "Get a private DM before an exam, at a time you enter yourself",
+            "options": []
           }
         ],
         "name": "study",
@@ -2553,10 +2559,12 @@
         "study element",
         "study formula",
         "study results",
-        "study exams"
+        "study exams",
+        "study reminders"
       ],
       "alwaysPrivateSubcommands": [
-        "exams"
+        "exams",
+        "reminders"
       ]
     },
     {

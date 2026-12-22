@@ -12,5 +12,6 @@ module.exports = buildSubcommandCommand(
     require("./formula"),
     require("./results"),
     require("./exams"),
+    require("./reminders"),
   ],
 );
