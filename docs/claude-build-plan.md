@@ -8,6 +8,8 @@ This narrows the [merged roadmap](community-roadmap.md) to recommendations **1鈥
 
 After this document lands on main, open the Discord bot repository in Claude Code. Paste **one code block** per task, starting with 0. Each prompt points back to the shared instructions below so a fresh session works. Review and merge each implementation PR yourself before running its dependants. A fresh checkout of main must include the prerequisite work. If it doesn't, Claude should identify the missing PR and stop that task.
 
+**Short version** 路 Once the file is on main, you can also send `Read docs/claude-build-plan.md. Follow the shared instructions and execute only block 2A. Stop at its acceptance checks and draft PR.` Replace 2A with the desired implementation block. Use the dedicated read-only prompts for 0 and 8.
+
 | Phase | Prompts in order | Result you can inspect | Depends on |
 | --- | --- | --- | --- |
 | [0](#phase-0) | 0 | Repository check and exact first change, no files changed | Merged docs |
@@ -26,7 +28,7 @@ After this document lands on main, open the Discord bot repository in Claude Cod
 
 These apply to every block that refers to this file.
 
-1. Read repository instructions, then the relevant parts of `docs/community-roadmap.md` and `docs/community-pilot.md`. Inspect the current code and Git state. Reuse what is present. Ask only for genuinely missing decisions. Implement only the requested block. Keep changes inside this bot repo. Website and Reddit projects are read-only context. No external posts or messages.
+1. Read repository instructions, then the relevant parts of `docs/community-roadmap.md` and `docs/community-pilot.md`. Inspect the current code and Git state. Reuse what is present. Ask only for genuinely missing decisions. Implement only the requested block. Keep changes inside this bot repo. Website and Reddit projects are read-only context. No community posts or messages.
 2. For an implementation block, branch from freshly fetched `origin/main` on a new `feature/...` or `fix/...` branch. Preserve user work. Make small commits using `vasumitragajbhiye20@gmail.com`. Never add AI attribution, secrets or environment files. Run all hooks normally. If a hook fails or cannot run, stop and report it. Push only the new branch and open a draft PR against main. Never merge, force-push, hard reset or delete existing files or branches without explicit approval. Read-only blocks make no commits or PRs.
 3. No production database, migrations, deployment, Discord registration, bot startup, external webhooks or live messages. The bot's current `test` script runs `node .` and startup can register commands. Inspect scripts first. Use offline fixtures and stubs for Discord, MongoDB, Redis and network calls. Never require a real token or real user data for tests.
 4. Keep the existing CommonJS, discord.js and dashboard patterns. Inspect `apps/bot/systems/commands.js`, `apps/bot/utils/subcommandCommand.js`, `packages/db/src/defaultGuildConfig.js` and the generated catalogue. Baseline is 97 slash commands and one message action. Add only two top-level slash commands across the plan, `/study` and `/resource`. Extend existing commands in place. Keep permissions and reply visibility consistent with the dashboard. Do not assume a handler's ephemeral flag survives the dispatcher. Autocomplete runs before the normal role checks. Apply restrictions to it too.
@@ -188,3 +190,50 @@ Require a different authorised reviewer to approve, reject or request changes. A
 
 Test self-approval denial, stale revisions, unpublished entries, host validation, withdrawn cached links and a newly published answer appearing in search. Document a three-example pilot for the subject leads.
 ```
+
+## Phase 7
+
+### 7A 路 Results guide
+
+```text
+Read docs/claude-build-plan.md and follow its shared instructions. Implement only 7A. Add /study results with a qualification choice, subject and series. Keep Cambridge AS & A Level, Pearson Edexcel International A Level and UK qualifications distinct. Offer the correct official threshold or raw mark/UMS resource, a short plain-English explanation and a visible source. Ask about the paper combination where needed. Link to an official index when an exact document is unverified. When a series has no published result, state that explicitly if verified, otherwise say availability is unknown.
+
+Reuse phase 3's source records, restrictions and withdrawal rules. Do not predict grades, ask students for result slips, store marks or use historical thresholds as current ones. Check the official sources listed below this prompt. Test unsupported qualifications, ambiguity, a missing series, wrong combinations, historical labels and broken destinations. Show Cambridge and Pearson sample outputs.
+```
+
+Start with the official [Cambridge grade thresholds](https://www.cambridgeinternational.org/programmes-and-qualifications/cambridge-advanced/cambridge-international-as-and-a-levels/grade-threshold-tables/) and [Pearson mark converter](https://qualifications.pearson.com/en/support/support-topics/results-certification/understanding-marks-and-grades/converting-marks-points-and-grades.html).
+
+### 7B 路 Find the correct timetable
+
+```text
+Read docs/claude-build-plan.md and follow its shared instructions. Implement only 7B. Add /study exams. Begin with a private Cambridge timetable finder. Ask for the series and explicitly confirmed administrative zone. Show the source, selected zone, series, publication status if verifiable and last check date. Link to a current official board page. Offer a safe route for students who do not know their zone. For other boards use verified official destinations only. Do not collect school, location, candidate number or login details.
+
+Verify https://www.cambridgeinternational.org/exam-administration/cambridge-exams-officers-guide/phase-1-preparation/timetabling-exams/exam-timetables/ and distinguish the timetable, Key Time, centre start time and Discord restriction window. Never infer an exam date from the bot's lock records, a research CSV or Discord locale. No scheduling or personal storage yet. Test ambiguous zone, missing series, provisional/revised timetables, a stale link and unsupported boards. Show users where to confirm the actual sitting with their centre.
+```
+
+### 7C 路 Opt-in personal reminders
+
+```text
+Read docs/claude-build-plan.md and follow its shared instructions. Implement only 7C after 7B. Extend /study with reminders. Let the student enter a centre-confirmed date, local time and IANA time zone, preview the local date and Discord timestamp, then explicitly opt in to a private reminder. Give list, correct, pause and cancel controls. Clearly label the schedule as self-entered and advise checking centre updates. No inferred sitting times, automatic subscriptions, public fallback or unsolicited DMs.
+
+Use a minimal guild/user-scoped record and durable delivery claims. Store only fields necessary to deliver and manage reminders. Define expiry and cleanup. Extend /privacy status and delete-my-data before enabling reminders. Recheck cancellation, deletion and access immediately before dispatch. Use the shared policy for subject content. Skip stale reminders and handle closed DMs without posting publicly. Document the retry policy for uncertain delivery rather than promising exactly-once DMs.
+
+Use fake timers and a stub sender. Test daylight-saving gaps and repeated hours, time-zone conversion, an edited exam, duplicate workers, restart, missed windows, deleted data and disabled DMs. Never send a real reminder during development. Include a privacy and failure-mode checklist in the PR.
+```
+
+## Phase 8
+
+### 8 路 Read-only release review
+
+```text
+Read docs/claude-build-plan.md and its shared instructions. Run block 8 as a read-only release review against the completed phases on main. No tracked edits, commits, external messages, registrations, deployments or production access. Identify the exact revision and which features are present. Review the actual diff and run the offline checks. Verify command counts, generated catalogue consistency, permission boundaries, lock behaviour, source accuracy, privacy controls and recovery paths. Use docs/community-pilot.md for relevant scenarios only. Ignore the excluded features, including saved mistakes and retry trials.
+
+Produce a release matrix with pass, fail or untested and file or test evidence for each row. Separate simulated checks from human review and test-guild checks. Include the shortest manual mobile walkthrough, staff permission checks, two overlapping locks, report deduplication, a cancelled help request, disabled features and a rollback sequence. Review published links without signing in. Flag any missing content approval or unverified source. Give a go/no-go recommendation for a test-guild trial, list blockers by severity and write a separate follow-up prompt for each blocker. Never fix, merge or launch anything in this block.
+```
+
+### Release decisions for the owner
+
+- **Reference preview** 路 After 2B, ask a Chemistry and Physics reviewer to check the cards and sources. Try a mobile lookup for Mg and an ambiguous formula. Keep unreviewed content hidden.
+- **Student pilot** 路 After 4B, review search quality and reporting in a test guild before authorising a limited rollout. Start with Physics 9702 and Economics 9708 for search, plus Chemistry 9701 for references if staffed. Require at least 18 correct outcomes on 20 unseen search cases with no incorrect board, variant or restricted disclosure. Check the [pilot scorecard](community-pilot.md) for sample sizes.
+- **Helper rollout** 路 After 5B, compare unanswered questions after 24 hours, time to the first useful reply and pings per valid request. Keep the old path available until the new queue has coverage.
+- **Later features** 路 Approve the editorial workflow and any stored personal data separately. If a private report leaks, a restriction is bypassed or an incorrect exam time is displayed, disable the affected feature and repeat the failed case before reopening.
