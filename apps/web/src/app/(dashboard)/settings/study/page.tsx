@@ -45,6 +45,13 @@ export default function StudySettingsPage() {
   const subjects = (config.examLocking?.subjects ?? []).filter((s) => s.enabled);
   const withoutChannels = subjects.filter((s) => s.channels.length === 0).length;
   const confirmed = isScheduleConfirmed(current);
+  // Same matching as checkSubject in apps/bot/utils/definitionCards.js
+  const examNames = new Set(
+    (config.examLocking?.subjects ?? []).flatMap((s) => [s.id, s.label.trim().toLowerCase()]),
+  );
+  const unmatchedDefinitions = (config.definitions?.subjects ?? []).filter(
+    (s) => !examNames.has(s.id) && !examNames.has(s.label.trim().toLowerCase()),
+  );
 
   async function onSave() {
     if (!current) return;
@@ -151,6 +158,13 @@ export default function StudySettingsPage() {
             <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--warn-text)" }}>
               ⚠ {withoutChannels} of them {withoutChannels === 1 ? "has" : "have"} no
               channels, so their status can’t be confirmed.
+            </p>
+          ) : null}
+          {current.features.definitions && unmatchedDefinitions.length > 0 ? (
+            <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--warn-text)" }}>
+              ⚠ /define hides definitions for{" "}
+              {unmatchedDefinitions.map((s) => s.label).join(", ")}, because no exam subject has
+              the same name.
             </p>
           ) : null}
         </div>
