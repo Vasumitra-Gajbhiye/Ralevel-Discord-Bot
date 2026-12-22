@@ -789,7 +789,7 @@ One exam a member entered with `/study reminders`. See [Exam reminders](systems.
 
 **Written by:** `packages/db/src/examReminders.js` only
 
-**Deleted by:** the member cancelling it, at once; TTL one day after the exam; leaving the server; `/privacy delete-my-data`
+**Deleted by:** the member cancelling it, at once; TTL one day after the exam; leaving the server (or the first check after it, if the bot didn't see them leave); `/privacy delete-my-data`
 
 ---
 

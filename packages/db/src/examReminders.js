@@ -162,6 +162,16 @@ const deleteReminderData = (userId) => ExamReminder.deleteMany({ userId });
 const deleteMemberReminders = ({ guildId, userId }) =>
   ExamReminder.deleteMany({ guildId, userId });
 
+/** The next member with a reminder after user ID `after` ("" to start), or null. */
+async function findNextReminderOwner({ guildId, after }) {
+  const [next] = await ExamReminder.find({ guildId, userId: { $gt: after } })
+    .select("userId")
+    .sort({ userId: 1 })
+    .limit(1)
+    .lean();
+  return next?.userId ?? null;
+}
+
 /* ================= DELIVERY ================= */
 
 /**
@@ -229,6 +239,7 @@ module.exports = {
   cancelReminder,
   deleteReminderData,
   deleteMemberReminders,
+  findNextReminderOwner,
   claimDueReminder,
   startReminderAttempt,
   finishReminder,

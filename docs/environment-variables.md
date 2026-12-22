@@ -57,7 +57,7 @@ At startup the bot logs the intents requested on each connection attempt. After 
 
 Without the intents:
 
-- **Server Members off:** welcome messages are paused (no member-join events).
+- **Server Members off:** welcome messages are paused (no member-join events). Exam reminders of members who leave are deleted by an hourly check instead of at once.
 - **Message Content off:** rep from thank-you messages stops, `/purge` content filters (`links`, `keyword`, `attachments`, `embeds`, `images`) return an error, and sticky reposts count messages instead of lines. Staff replies in modmail / mod-DM threads must **@mention the bot** to be relayed; other staff messages get a "Not delivered" notice (throttled to once per thread every 10 minutes).
 
 If Discord refuses a connection with 4014, `auto` tries Message Content alone, then Server Members alone, then neither privileged intent. Each attempt uses a fresh client. The successful startup line indicates which intents work and includes `(Discord refused an earlier intent combination with 4014)` when fallback was needed. The bot keeps all standard intents throughout.

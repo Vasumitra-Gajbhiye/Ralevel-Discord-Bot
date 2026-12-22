@@ -5,6 +5,8 @@
  * Made-up data only: never connects to Mongo, Redis, Discord or the internet, and
  * never sends a DM.
  */
+const { EventEmitter } = require("node:events");
+const { Client, GatewayIntentBits, Partials, Status } = require("discord.js");
 const {
   GUILD, PHYSICS, STUDENT, MODS,
   assert, choose, client, configure, discordError, emit, interact, member, press, reset, setExams, submit, world,
@@ -18,6 +20,8 @@ const { fakeCollection } = require("./helpers/fakeCollection");
 const { buildChoiceId, parseReminderId } = require("../utils/reminderMessages");
 const times = require("../utils/reminderTimes");
 const { sendDueReminders } = require("../utils/reminderDelivery");
+const { createLeaverCheck } = require("../utils/reminderLeavers");
+const { examRemindersSystem } = require("../systems/examReminders");
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -506,10 +510,131 @@ async function testLeaving() {
   start();
   await saved();
   await createReminder({ guildId: "400000000000000009", userId: STUDENT, startsAt: EXAM, timeZone: "Asia/Kolkata", subjectId: "", alerts: ["day"], now });
-  await emit("guildMemberRemove", { id: STUDENT, guild: { id: GUILD } });
+  await emit("GUILD_MEMBER_REMOVE", { guild_id: GUILD, user: { id: STUDENT } });
   assert(store.docs.length === 1 && store.docs[0].guildId !== GUILD, "leaving deletes this server's reminders at once");
   await sweepAt(before(DAY));
   assert(!dms.length, "another server's reminders are never sent from here");
+}
+
+/** Through a real discord.js client that never connects, set up as in index.js. */
+async function testLeaveEvent() {
+  for (const cached of [true, false]) {
+    start();
+    const real = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers], partials: [Partials.Channel] });
+    examRemindersSystem(real);
+    real.ws._ws = new EventEmitter();
+    real.ws.attachEvents();
+    real.ws.status = Status.Ready;
+    real.ws.shards.set(0, { status: Status.Ready });
+    const guild = real.guilds._add({ id: GUILD, name: "Test server", members: [], channels: [], roles: [] });
+    if (cached) guild.members._add({ user: { id: STUDENT, username: "student" }, roles: [] });
+    let seen = 0;
+    real.on("guildMemberRemove", () => { seen += 1; });
+
+    await saved();
+    await createReminder({ guildId: GUILD, userId: OTHER, startsAt: EXAM, timeZone: "Asia/Kolkata", subjectId: "", alerts: ["day"], now });
+    real.ws._ws.emit("dispatch", { shardId: 0, data: { op: 0, t: "GUILD_MEMBER_REMOVE", d: { guild_id: GUILD, user: { id: STUDENT, username: "student" } } } });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert(seen === (cached ? 1 : 0), "discord.js only reports members it has cached");
+    assert(only().userId === OTHER, `${cached ? "a cached" : "an uncached"} member's reminders go, and nobody else's`);
+  }
+}
+
+async function testLeftWhileOffline() {
+  const ids = Array.from({ length: 12 }, (_, n) => `2100000000000000${String(n).padStart(2, "0")}`);
+  const gone = [ids[0], ids[7], ids[11]];
+  const lookups = [];
+  const setUp = async () => {
+    start();
+    lookups.length = 0;
+    const { fetch } = world.guild.members;
+    world.guild.members.fetch = async (options) => {
+      lookups.push(options.user);
+      return fetch(options);
+    };
+    for (const userId of ids) {
+      if (!gone.includes(userId)) join(userId);
+      for (const startsAt of [EXAM, new Date(EXAM.getTime() + DAY)]) {
+        await createReminder({ guildId: GUILD, userId, startsAt, timeZone: "Asia/Kolkata", subjectId: "", alerts: ["day"], now });
+      }
+    }
+  };
+  const owners = () => new Set(store.docs.map((d) => d.userId));
+  const check = async (sweep, times = 1) => {
+    for (let i = 0; i < times; i += 1) await sweep(client);
+  };
+
+  // Everyone left while the bot was off, so the first pass after a start finds them.
+  await setUp();
+  await createReminder({ guildId: "400000000000000009", userId: ids[0], startsAt: EXAM, timeZone: "Asia/Kolkata", subjectId: "", alerts: ["day"], now });
+  configure({ features: { reminders: false } });
+  let sweep = createLeaverCheck();
+  await check(sweep);
+  assert(lookups.length === 5 && store.docs.length === 23, `a few lookups at a time, got ${lookups.length}`);
+  await Promise.all([sweep(client), sweep(client)]);
+  assert(lookups.length === 10, "never two at once");
+  await check(sweep);
+  assert(lookups.join() === ids.join(), "everyone once, however many reminders they have");
+  assert(store.docs.length === 19 && store.docs.filter((d) => d.guildId === GUILD).every((d) => !gone.includes(d.userId)), "with the feature off too, those who left are gone and the rest stay");
+  assert(store.docs.some((d) => d.userId === ids[0]), "another server's reminders aren't touched");
+
+  await check(sweep, 3);
+  assert(lookups.length === 12, "then it rests");
+  people.delete(ids[3]);
+  now = new Date(now.getTime() + HOUR);
+  await check(sweep, 3);
+  assert(lookups.length === 21 && !owners().has(ids[3]), "and looks again an hour later");
+
+  // A restart starts over instead of waiting.
+  people.delete(ids[1]);
+  await check(createLeaverCheck());
+  assert(!owners().has(ids[1]), "a restart checks at once");
+
+  // Only a clear "not a member" deletes anything.
+  for (const error of [
+    Object.assign(new Error("Bad gateway"), { status: 502 }),
+    Object.assign(new Error("The operation was aborted"), { name: "AbortError" }),
+    Object.assign(discordError(50001), { status: 403 }),
+    Object.assign(discordError(10004), { status: 404 }),
+    Object.assign(new Error("Unauthorized"), { status: 401, code: 0 }),
+  ]) {
+    await setUp();
+    world.memberError = error;
+    sweep = createLeaverCheck();
+    await check(sweep, 3);
+    assert(lookups.length === 12 && store.docs.length === 24, `${error.message}: nothing is deleted`);
+    world.memberError = null;
+    now = new Date(now.getTime() + HOUR);
+    await check(sweep, 3);
+    assert(owners().size === 9, "the next pass finds them");
+  }
+
+  // One lookup that keeps failing doesn't hold up the others.
+  await setUp();
+  const { fetch } = world.guild.members;
+  world.guild.members.fetch = async (options) => {
+    if (options.user === ids[0]) throw new Error("socket hang up");
+    return fetch(options);
+  };
+  await check(createLeaverCheck(), 3);
+  assert(owners().has(ids[0]) && !owners().has(ids[7]) && !owners().has(ids[11]), "the others are still checked");
+
+  // A failed deletion or read is tried again.
+  await setUp();
+  sweep = createLeaverCheck();
+  store.fail = Object.assign(new Error(`userId: ${ids[0]}`), { name: "MongoServerError", code: 1 });
+  await check(sweep);
+  await emit("GUILD_MEMBER_REMOVE", { guild_id: GUILD, user: { id: ids[0] } });
+  store.fail = null;
+  assert(!lookups.length && store.docs.length === 24, "the database is down");
+  await check(sweep, 3);
+  assert(owners().size === 9, "and back");
+
+  // Not connected, or the server isn't there: nothing to go on.
+  await setUp();
+  await createLeaverCheck()({ ...client, isReady: () => false });
+  await createLeaverCheck()({ ...client, guilds: { cache: new Map() } });
+  assert(!lookups.length && store.docs.length === 24, "no lookups without the server");
 }
 
 async function testSubjects() {
@@ -626,18 +751,18 @@ async function testErrors() {
 function testLogs() {
   const all = logged.join("\n");
   assert(all.includes("[reminders] Sending a DM failed: AbortError"), "failures are logged");
-  for (const secret of [STUDENT, OTHER, "Kolkata", "London", "2027", "09:00", "er:", String(EXAM.getTime()), String(EXAM / 1000), "requestBody", "E11000"]) {
+  for (const secret of [STUDENT, OTHER, "21000000", "Kolkata", "London", "2027", "09:00", "er:", String(EXAM.getTime()), String(EXAM / 1000), "requestBody", "E11000"]) {
     assert(!all.includes(secret), `logs never hold "${secret}": ${all.split("\n").find((l) => l.includes(secret))}`);
   }
 }
 
 async function main() {
   require("../systems/commands")(client);
-  require("../systems/examReminders").examRemindersSystem(client);
+  examRemindersSystem(client);
   for (const test of [
     testZones, testMoments, testCustomIds,
     testCreate, testAlerts, testProblems, testOldPreview, testClockChanges, testLimit, testManage,
-    testDelivery, testTwoWorkers, testRestarts, testDiscordAnswers, testMissedWindows, testLastMoment, testLeaving, testSubjects,
+    testDelivery, testTwoWorkers, testRestarts, testDiscordAnswers, testMissedWindows, testLastMoment, testLeaving, testLeaveEvent, testLeftWhileOffline, testSubjects,
     testOwnership, testAccess, testErrors, testLogs,
   ]) {
     await test();
