@@ -50,6 +50,9 @@ const HelpQuestionSchema = new mongoose.Schema(
     expiresAt: { type: Date, default: null },
     // The bot locked the thread because the subject is restricted
     threadLocked: { type: Boolean, default: false },
+    // expiresAt of a finished question, put aside while its thread is locked: only
+    // the record says that the bot has to unlock it
+    expiresAfterLock: { type: Date, default: null },
     // Goes up with every change, so two people can't overwrite each other
     revision: { type: Number, default: 1 },
   },
