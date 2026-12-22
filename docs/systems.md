@@ -1024,13 +1024,15 @@ WJEC, Eduqas and CCEA are left out: no results page of theirs could be opened an
 
 **Purpose:** `/study exams` helps a student open the right official timetable. It shows no dates and works none out. The bot's own exam locks, the research CSV and Discord profiles are never used.
 
-**Links** (14, all opened signed out and read on 2026-12-22):
+**Links** (16, all opened signed out and read on 2026-12-22):
 
 | Board | Links |
 |---|---|
-| Cambridge International | June 2027 timetables for zones 1 to 6 and the UK (final, version 1, November 2026), the timetable page, the zone page and the Key Times page |
+| Cambridge International | June 2027 timetables for zones 1 to 6 and the UK (final, version 1, November 2026), the March 2027 timetable for zone 4 (final, version 1, July 2026), the timetable page, the March series page, the zone page and the Key Times page |
 | Pearson Edexcel | Timetable page, international start times |
 | AQA, OCR | Timetable page |
+
+March timetables are only on the [March series page](https://www.cambridgeinternational.org/exam-administration/march-series/), which links one for zone 4 and no others. In any other zone the reply says so and sends the student to their exams officer, without a link.
 
 The zone and Key Times searches on Cambridge's site said "currently unavailable" that day, so students are sent to their exams officer first.
 
@@ -1042,12 +1044,12 @@ The zone and Key Times searches on Cambridge's site said "currently unavailable"
 
 **To update it** (Cambridge publishes a provisional, then a final timetable for each series, and sometimes revises the final one)
 
-1. Open Cambridge's timetable page and each PDF signed out. Take the zone, series, status and version from the cover and the bottom of the pages
-2. In `officialLinks.js`, update or add the seven records. Use `status: "provisional"` until the cover says final, and `null` if it doesn't say
-3. Update `NOT_LISTED` in `timetableFinder.js`: finished or future series that weren't on the page, with the date you looked
+1. Open Cambridge's timetable page, its March series page and each PDF signed out. Take the zone, series, status and version from the cover and the bottom of the pages
+2. In `officialLinks.js`, update or add the record of each zone (seven for June and November). Use `status: "provisional"` until the cover says final, and `null` if it doesn't say
+3. The March file name has no year, so a later series may use the same link. Only change its `series` after reading the new cover
 4. Run `npm run check:resource-links` (needs internet) and `npm run verify:study-exams`
 
-Recheck timetables every month. After 45 days members see a warning on them. A series disappears by itself once it's over (June on 1 July, November on 1 December).
+Recheck timetables every month. After 45 days members see a warning on them. A series disappears by itself once it's over (March on 1 April, June on 1 July, November on 1 December).
 
 **Verification:** `npm run verify:study-exams` (offline)
 
