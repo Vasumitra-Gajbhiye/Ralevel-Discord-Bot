@@ -1014,7 +1014,7 @@ See [Exam reminders](systems.md#25-exam-reminders).
 **Off by default.** Turn on **Resource finder** under **Settings → Study tools**. Covers Cambridge Chemistry 9701, Physics 9702 and Economics 9708.
 
 - **`query`** (required, autocomplete) — a course, topic, syllabus topic number or paper.
-- **`board`** (optional) — only Cambridge has links. Edexcel International and Edexcel UK are listed separately. The other boards get an honest "not covered" with a link to the website.
+- **`board`** (optional) — only Cambridge has links. Edexcel International and Edexcel UK are listed separately. The other boards get an honest "not covered" with a link to the website, also when a suggestion was picked first.
 - **`level`** (optional) — AS Level or A Level only (A2).
 
 | Example | Result |
@@ -1025,6 +1025,7 @@ See [Exam reminders](systems.md#25-exam-reminders).
 | `/resource query:9702/21 mj24 ms` | The mark scheme for component 21, May/June 2024, with the matching question paper |
 | `/resource query:9702/21 mj22 ms` | Says there is no checked link, then offers **Browse archive** |
 | `/resource query:9702 kinematics` | The topic page, with a [reviewed community answer](systems.md#22-community-answers) on the topic next to it if one is published |
+| `/resource query:physics wph11 june 2023 ms` | Says only Cambridge is covered. Pearson codes (`WPH11`, `9PH0`), OCR codes (`H556`) and "International A Level" are never read as Cambridge |
 | `/resource query:9708 paper 2` | Asks for the variant, series and year, and lists the papers that fit |
 
 - Paper requests can also be written `9702_s22_qp_21`, `9702/42/O/N/23` or `march 2024 9702/12`. The reply repeats how the request was read.
