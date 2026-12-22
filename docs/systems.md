@@ -32,6 +32,7 @@ All systems are initialized from `index.js`. There is no separate `events/` or `
 | Help queue | `systems/helpQueue.js`, `utils/help*.js`, `packages/db/src/helpQuestions.js` | `/helper`, **Mark solved**, buttons/forms, called by router, 60s interval | MongoDB |
 | Community answers | `systems/communityAnswers.js`, `utils/answer*.js`, `utils/publishedAnswers.js`, `utils/topicGaps.js`, `packages/db/src/communityAnswers.js` | **Reviewed answers** in the help queue, `/resource`, dashboard | MongoDB |
 | Results guide | `systems/study.js`, `utils/resultsGuide.js`, `packages/shared/src/officialLinks.js`, `resultsSubjects.js`, `cambridgeThresholds.js` | `/study results` + menus | Checked-in links |
+| Timetable finder | `systems/study.js`, `utils/timetableFinder.js`, `packages/shared/src/officialLinks.js` | `/study exams` + menus/buttons | Checked-in links |
 | Channel directory | `systems/channelDirectory.js` | `ready` + channel create/update/delete (debounced 5s) | MongoDB |
 
 ---
@@ -728,7 +729,7 @@ When Cambridge publishes a new syllabus, add it to `STUDY_SOURCES` and update `v
 3. Edit `packages/shared/src/resourceCatalogue.js`. Only `ralevel.com`, `www.cambridgeinternational.org` and `periodic-table.rsc.org` are allowed. Never reuse the ID of a removed link
 4. Update `verifiedOn`, then run `npm run verify:resources`
 
-Links older than 180 days are flagged to members and in Study tools.
+Links older than 180 days (timetables: 45) are flagged to members and in Study tools.
 
 **Website export we would like:** ralevel.com has no public catalogue, so the list is copied by hand. A read-only `GET /api/study-catalogue.json` could replace the r/alevel entries. It would need:
 
@@ -1010,6 +1011,41 @@ WJEC, Eduqas and CCEA are left out: no results page of theirs could be opened an
 5. Run `npm run check:resource-links` (needs internet) and `npm run verify:study-results`
 
 **Verification:** `npm run verify:study-results` (offline)
+
+---
+
+## 24. Timetable finder
+
+**Files:** `utils/timetableFinder.js` (steps and messages), `systems/study.js` (menus and buttons), `packages/shared/src/officialLinks.js` (the links)
+
+**Purpose:** `/study exams` helps a student open the right official timetable. It shows no dates and works none out. The bot's own exam locks, the research CSV and Discord profiles are never used.
+
+**Links** (14, all opened signed out and read on 2026-12-22):
+
+| Board | Links |
+|---|---|
+| Cambridge International | June 2027 timetables for zones 1 to 6 and the UK (final, version 1, November 2026), the timetable page, the zone page and the Key Times page |
+| Pearson Edexcel | Timetable page, international start times |
+| AQA, OCR | Timetable page |
+
+The zone and Key Times searches on Cambridge's site said "currently unavailable" that day, so students are sent to their exams officer first.
+
+**Privacy:** replies are always private (`alwaysPrivate` on the subcommand), because a zone hints at where someone lives. The choice is only in the menu or button. Nothing is stored or logged.
+
+**To enable:** turn on **Timetable finder** in **Settings → Study tools**. It needs no other setup.
+
+**To disable:** turn it off there. **To withdraw one link:** untick it under **Study links → Timetable finder**. Both work within about 15 seconds, in open menus too. A withdrawn timetable falls back to the board's page, never to another zone's.
+
+**To update it** (Cambridge publishes a provisional, then a final timetable for each series, and sometimes revises the final one)
+
+1. Open Cambridge's timetable page and each PDF signed out. Take the zone, series, status and version from the cover and the bottom of the pages
+2. In `officialLinks.js`, update or add the seven records. Use `status: "provisional"` until the cover says final, and `null` if it doesn't say
+3. Update `NOT_LISTED` in `timetableFinder.js`: finished or future series that weren't on the page, with the date you looked
+4. Run `npm run check:resource-links` (needs internet) and `npm run verify:study-exams`
+
+Recheck timetables every month. After 45 days members see a warning on them. A series disappears by itself once it's over (June on 1 July, November on 1 December).
+
+**Verification:** `npm run verify:study-exams` (offline)
 
 ---
 

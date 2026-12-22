@@ -890,7 +890,7 @@ Give Rep never reads the message text, so the `/privacy message-content` opt-out
 | **File** | `commands/study/study.js` (routes to the files below) |
 | **Discord permissions** | None |
 | **Role access** | Set per subcommand; public by default |
-| **Dependencies** | `utils/studyPolicy.js`, `utils/studyStatus.js`, `utils/studyReference.js`, `utils/studyElements.js`, `utils/studyFormulas.js`, `utils/resultsGuide.js`, `systems/study.js`, `systems/ruleSync.js` |
+| **Dependencies** | `utils/studyPolicy.js`, `utils/studyStatus.js`, `utils/studyReference.js`, `utils/studyElements.js`, `utils/studyFormulas.js`, `utils/resultsGuide.js`, `utils/timetableFinder.js`, `systems/study.js`, `systems/ruleSync.js` |
 
 | Subcommand | File | Description |
 |---|---|---|
@@ -899,8 +899,9 @@ Give Rep never reads the message text, so the `/privacy message-content` opt-out
 | `/study element` | `element.js` | Look up one of the 118 elements. Private by default |
 | `/study formula` | `formula.js` | Look up a formula, its symbols, units and source. Private by default |
 | `/study results` | `results.js` | Find official grade thresholds, grade boundaries or the UMS converter. Private by default |
+| `/study exams` | `exams.js` | Find the official exam timetable for a board and zone. Always private, whatever the dashboard says |
 
-**Off by default.** Turn on **Discussion status**, **Reference cards** and **Results guide** under **Settings → Study tools**. Until then the commands reply that the feature isn't on. Menus belong to the member who ran the command and keep working after a bot restart.
+**Off by default.** Turn on **Discussion status**, **Reference cards**, **Results guide** and **Timetable finder** under **Settings → Study tools**. Until then the commands reply that the feature isn't on. Menus belong to the member who ran the command and keep working after a bot restart.
 
 #### `/study status`
 
@@ -960,6 +961,22 @@ Anything missing or unclear opens a menu. `physics` alone asks which board, beca
 - Hidden while the subject is restricted or can't be confirmed. A subject that isn't in **Settings → Exam subjects** can't be confirmed.
 
 See [Results guide](systems.md#23-results-guide) for the sources and how to add a series.
+
+#### `/study exams`
+
+- **`board`** (optional) — Cambridge International (default), Pearson Edexcel, AQA, OCR or another board.
+- **`series`** (optional, autocomplete) — Cambridge only, e.g. `June 2027`.
+
+1. Cambridge students choose the series, then their administrative zone, then confirm that their centre told them that zone. Nothing is preselected or guessed.
+2. The card opens that zone's official timetable. It shows the series, the zone, whether the timetable is final or provisional, its version and when the link was checked.
+3. **I don't know my zone** and **I'm not sure** explain how to find out. They never show a timetable.
+
+- For the other boards it opens their official timetable page. An unsupported board gets no link.
+- Every card explains the timetable, the Key Time (Cambridge), the centre's start time and this server's discussion restriction, and says to check with the centre.
+- It never shows an exam date, never asks for a school, location or candidate number, and saves nothing.
+- It works while subjects are restricted, because it never asks for a subject.
+
+See [Timetable finder](systems.md#24-timetable-finder).
 
 ### `/resource`
 
