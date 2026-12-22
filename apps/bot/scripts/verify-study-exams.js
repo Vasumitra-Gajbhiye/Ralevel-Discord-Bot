@@ -10,10 +10,12 @@ const {
 const { ExamPaper, HelpQuestion, UserPrivacy } = require("@ralevel/db");
 const { getCommandCatalog } = require("@ralevel/shared/commandCatalog");
 const { OFFICIAL_LINKS, isUsableOfficialLink } = require("@ralevel/shared/officialLinks");
-const { lookupTimetable, lookupTimetableChoice } = require("../utils/timetableFinder");
+const {
+  lookupTimetable, lookupTimetableChoice, timetableSeriesChoices,
+} = require("../utils/timetableFinder");
 
 const ON = { features: { timetable: true } };
-// The checked timetable is for June 2027, so "now" must stay before it ends.
+// The checked timetables are for March and June 2027, so "now" must stay before March ends.
 const NOW = new Date("2027-01-10T12:00:00Z");
 const TIMETABLES = OFFICIAL_LINKS.filter((l) => l.feature === "timetable");
 const DOCUMENTS = TIMETABLES.filter((l) => l.kind === "document");
@@ -39,8 +41,8 @@ const optionFor = (reply, label) => {
 const pick = (reply, label, props) => choose(reply, optionFor(reply, label), props);
 
 /** The card for one zone, through every step. */
-async function openCard(zone, props) {
-  const zones = await pick(await run({}, props), "June 2027", props);
+async function openCard(zone, props, series = "June 2027") {
+  const zones = await pick(await run({}, props), series, props);
   const confirm = await pick(zones, zone, props);
   return press(confirm, "Yes, that's my zone", props);
 }
@@ -79,12 +81,15 @@ async function at(now, check) {
 
 function testLinks() {
   assert(TIMETABLES.every(isUsableOfficialLink), "every link passes its checks");
-  assert(DOCUMENTS.map((l) => l.zone).sort().join() === "1,2,3,4,5,6,uk", "one timetable per zone, and the UK's own");
-  for (const { zone, url, series, status, version } of DOCUMENTS) {
+  const june = DOCUMENTS.filter((l) => l.series === "s27");
+  assert(june.map((l) => l.zone).sort().join() === "1,2,3,4,5,6,uk", "one timetable per zone, and the UK's own");
+  for (const { zone, url, series, status, version } of june) {
     const name = zone === "uk" ? "zone-3-uk" : `zone-${zone}`;
     assert(url.endsWith(`-june-2027-${name}-timetable.pdf`) && series === "s27", `zone ${zone} opens its own file`);
     assert(status === "final" && version, `zone ${zone} says which version was checked`);
   }
+  const march = DOCUMENTS.filter((l) => l.series !== "s27");
+  assert(march.length === 1 && march[0].series === "m27" && march[0].zone === "4", "March 2027 only has a zone 4 timetable");
 }
 
 /* ================= CAMBRIDGE ================= */
@@ -92,7 +97,7 @@ function testLinks() {
 async function testCambridge() {
   reset(ON);
   const series = await run();
-  assert(series.menu.options.map((o) => o.label).join() === "June 2027,A different series", "asks for the series first");
+  assert(series.menu.options.map((o) => o.label).join() === "March 2027,June 2027,A different series", "asks for the series first");
   const zones = await pick(series, "June 2027");
   assert(zones.menu.options.length === 8 && zones.menu.options[0].label === "I don't know my zone", "then for the zone, with a way out");
   assert(!zones.menu.options.some((o) => o.default), "no zone is suggested");
@@ -110,6 +115,50 @@ async function testCambridge() {
   }
   assert(urls(await openCard("UK centres"))[0].includes("zone-3-uk"), "the UK has its own");
   assert(urls(await openCard("Zone 3"))[0].endsWith("766281-june-2027-zone-3-timetable.pdf"), "which isn't zone 3's");
+}
+
+async function testMarch() {
+  reset(ON);
+  const card = await openCard("Zone 4", {}, "March 2027");
+  const text = textOf(card);
+  assert(card.embeds[0].title === "Cambridge timetable · March 2027 · Zone 4", "shows the series and zone");
+  assert(urls(card)[0].endsWith("/Images/686092-cambridge-final-examination-timetable.pdf"), "opens the March timetable");
+  assert(urls(card)[1].endsWith("/march-series/"), "newer versions are on the March page, not the main one");
+  assert(text.includes("**Final** (Version 1, July 2026)") && text.includes("Link checked 22 Dec 2026"), "status, version and check date");
+  assert(!/\d{1,2} (?:February|March|Feb|Mar)\b/.test(text), "no exam dates");
+
+  for (const zone of ["Zone 1", "Zone 2", "Zone 3", "Zone 5", "Zone 6", "UK centres"]) {
+    const reply = await openCard(zone, {}, "March 2027");
+    assert(reply.content.includes(`**March 2027, ${zone}.** I don't have a timetable for your zone`), `${zone} isn't covered`);
+    assert(reply.content.includes("is for **Zone 4**") && reply.content.includes("Ask your exams officer"), "says what is, and who to ask");
+    assert(!reply.embeds.length && !reply.controls.length, "and never opens zone 4's");
+  }
+
+  // The file name has no year, so the link must go when the series does.
+  const now = new Date("2027-04-01T00:00:00Z");
+  const before = lookupTimetableChoice({ value: "m27~4~yes", userId: STUDENT, now: new Date(now - 1) });
+  assert(before.embeds.length === 1, "shown until the end of March");
+  for (const reply of [
+    lookupTimetable({ series: "March 2027", userId: STUDENT, now }),
+    ...["m27", "m27~4", "m27~4~yes", "m27~5~yes"].map((value) => lookupTimetableChoice({ value, userId: STUDENT, now })),
+  ]) {
+    const shown = JSON.stringify(reply);
+    assert(reply.content.includes("**March 2027** is over") && !shown.includes("686092"), "then gone, from old menus and buttons too");
+    assert(!shown.includes('"m27"'), "and no longer offered");
+  }
+  for (const reply of [
+    lookupTimetable({ userId: STUDENT, now }),
+    lookupTimetable({ series: "March 2028", userId: STUDENT, now }),
+    lookupTimetableChoice({ value: "m28~4~yes", userId: STUDENT, now }),
+  ]) {
+    assert(!JSON.stringify(reply).includes("686092"), "and never passed off as another year's");
+  }
+  assert(timetableSeriesChoices("", now).map((c) => c.value).join() === "s27", "autocomplete drops it");
+
+  configure({ ...ON, withdrawn: ["timetable-cambridge-m27-4"] });
+  const withdrawn = await run({ series: "March 2027" });
+  assert(withdrawn.content.includes("don't have a checked timetable for **March 2027**"), "staff can withdraw it");
+  assert(urls(withdrawn).join().endsWith("/march-series/"), "which leaves the March page");
 }
 
 async function testUnknownZone() {
@@ -135,7 +184,7 @@ async function testSeries() {
   assert(other.content.includes("don't have a checked timetable") && urls(other)[0].endsWith("/exam-timetables/"), "another series goes to the official page");
   const ask = (series, now) => lookupTimetable({ series, userId: STUDENT, now: new Date(now) }).content;
   assert(ask("Nov 2026", "2026-12-22").includes("**November 2026** is over"), "a finished series");
-  assert(ask("March 2027", "2026-12-22").includes("wasn't on Cambridge's timetable page when I last checked, on 22 Dec 2026"), "dated, not a claim that it doesn't exist");
+  assert(ask("March 2027", "2026-12-22").includes("Which administrative zone"), "March 2027 has a timetable");
   assert(ask("Nov 2028", "2026-12-22").includes("may not be out yet"), "an unknown series");
   assert(ask("June 2027", "2027-07-02").includes("is over"), "stops offering a timetable once its exams are over");
   assert(!lookupTimetable({ userId: STUDENT, now: new Date("2027-07-02") }).content.includes("pick a series"), "even if it was the last one");
@@ -252,7 +301,7 @@ async function testAccess() {
     });
     return choices;
   };
-  assert((await complete()).map((c) => c.name).join() === "June 2027", "autocomplete");
+  assert((await complete()).map((c) => c.name).join() === "March 2027,June 2027", "autocomplete");
 
   configure({ features: { timetable: false } });
   for (const reply of [await run(), await run({ board: "aqa" }), await pick(menu, "June 2027"), await press(confirm, "Yes, that's my zone")]) {
@@ -282,7 +331,7 @@ async function main() {
   require("../systems/study")(client);
   await at(NOW, async () => {
     for (const test of [
-      testLinks, testCambridge, testUnknownZone, testSeries, testStatusAndStaleness, testWithdrawn,
+      testLinks, testCambridge, testMarch, testUnknownZone, testSeries, testStatusAndStaleness, testWithdrawn,
       testOtherBoards, testPrivate, testNothingStored, testAccess,
     ]) {
       await test();

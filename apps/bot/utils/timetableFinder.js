@@ -24,7 +24,6 @@ const {
   buildLinkButton,
   buildNotice,
   buildReferenceMenu,
-  formatDay,
   sourceText,
 } = require("./studyReference");
 
@@ -51,9 +50,6 @@ const ZONES = [
 ];
 const getZone = (value) => ZONES.find((zone) => zone.value === value) ?? null;
 
-// Series that weren't on Cambridge's timetable page, and the day that was checked
-const NOT_LISTED = { m27: "2026-12-22" };
-
 /* ================= LINKS ================= */
 
 function findLinks(publisher) {
@@ -64,6 +60,7 @@ function findLinks(publisher) {
   return {
     documents: links.filter((link) => link.kind === "document"),
     index: find("index"),
+    marchIndex: find("march-index"),
     zones: find("zones"),
     keyTimes: find("key-times"),
     startTimes: find("start-times"),
@@ -77,6 +74,10 @@ function getOpenSeries({ documents }, now) {
     .filter((series) => !isOver(series, now))
     .sort((a, b) => a.slice(1) - b.slice(1) || order.indexOf(a[0]) - order.indexOf(b[0]));
 }
+
+/** Cambridge's page for a series. March timetables are only on the March series page. */
+const getSeriesPage = (series, { index, marchIndex }) =>
+  (series?.startsWith("m") && marchIndex) || index;
 
 const buildDisabledMessage = () =>
   buildNotice("The timetable finder isn't turned on in this server.");
@@ -147,10 +148,9 @@ function buildNoSeriesMessage(series, links, { userId, now }) {
   const label = series && `**${describeSeries(series, CAMBRIDGE)}**`;
   let reason = "I don't have a checked timetable for that series.";
   if (label && isOver(series, now)) reason = `${label} is over.`;
-  else if (label && NOT_LISTED[series]) {
-    reason = `${label} wasn't on Cambridge's timetable page when I last checked, on ${formatDay(NOT_LISTED[series])}. It may be there now.`;
-  } else if (label) reason = `I don't have a checked timetable for ${label}. It may not be out yet.`;
+  else if (label) reason = `I don't have a checked timetable for ${label}. It may not be out yet.`;
 
+  const page = getSeriesPage(series, links);
   const open = getOpenSeries(links, now);
   const message = open.length ? buildSeriesMenu(open, { userId }) : buildNotice("");
   return {
@@ -158,12 +158,12 @@ function buildNoSeriesMessage(series, links, { userId, now }) {
     content: [
       reason,
       "Look for it on Cambridge's own page, and ask your exams officer for your dates.",
-      ...(links.index ? [sourceText([links.index], now)] : []),
+      ...(page ? [sourceText([page], now)] : []),
       ...(open.length ? ["Or pick a series I do have:"] : []),
     ].join("\n"),
     components: [
       ...message.components,
-      ...buildButtonRow(links.index && buildLinkButton("Cambridge timetables", links.index)),
+      ...buildButtonRow(page && buildLinkButton("Cambridge timetables", page)),
     ],
   };
 }
@@ -239,9 +239,24 @@ function buildTimetableCard({ title, publisher, lines, buttons }) {
   };
 }
 
+/** The March series page doesn't link a timetable for every zone. */
+function buildUncoveredZoneMessage(series, zone, documents) {
+  const label = describeSeries(series, CAMBRIDGE);
+  const covered = documents.map((link) => getZone(link.zone).label).join(", ");
+  return buildNotice(
+    [
+      `**${label}, ${zone.label}.** I don't have a timetable for your zone. The only ${label} timetable I've checked is for **${covered}**, so please don't use that one.`,
+      "Ask your exams officer whether your centre runs this series, and for your own dates.",
+    ].join("\n"),
+  );
+}
+
 function buildCambridgeCard(series, zone, links, { now }) {
-  const document = links.documents.find((l) => l.series === series && l.zone === zone.value);
-  const main = document ?? links.index;
+  const documents = links.documents.filter((l) => l.series === series);
+  const document = documents.find((l) => l.zone === zone.value);
+  if (!document && series.startsWith("m")) return buildUncoveredZoneMessage(series, zone, documents);
+  const page = getSeriesPage(series, links);
+  const main = document ?? page;
   if (!main) return buildWithdrawnMessage(CAMBRIDGE);
   return buildTimetableCard({
     title: `Cambridge timetable · ${describeSeries(series, CAMBRIDGE)} · ${zone.label}`,
@@ -255,7 +270,7 @@ function buildCambridgeCard(series, zone, links, { now }) {
     ],
     buttons: [
       document && buildLinkButton("Open timetable", document),
-      links.index && buildLinkButton(document ? "Check for a newer version" : "Cambridge timetables", links.index),
+      page && buildLinkButton(document ? "Check for a newer version" : "Cambridge timetables", page),
       links.keyTimes && buildLinkButton("About Key Times", links.keyTimes),
     ],
   });
