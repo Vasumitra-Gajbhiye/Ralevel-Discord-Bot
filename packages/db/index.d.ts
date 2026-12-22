@@ -145,6 +145,15 @@ export declare function buildDefaultExamLocking(): ExamLockingConfig;
 export declare function normalizeExamLockingConfig(
   raw: unknown,
 ): { ok: true; examLocking: ExamLockingConfig } | { ok: false; errors: string[] };
+export {
+  STUDY_FEATURES,
+  buildDefaultStudy,
+  isStudyFeatureEnabled,
+  isScheduleConfirmed,
+  normalizeStudyConfig,
+  type StudyConfig,
+  type StudyFeature,
+} from "./src/studyConfig";
 export type ChannelDirectoryType =
   | "text"
   | "announcement"

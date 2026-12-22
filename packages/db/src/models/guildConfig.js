@@ -4,6 +4,7 @@ const {
   DEFAULT_MOD_POINTS,
   DEFAULT_QOTD_REMINDER_TEMPLATE,
 } = require("../defaultGuildConfig");
+const { STUDY_FEATURES } = require("../studyConfig");
 
 const RoleEntrySchema = new mongoose.Schema(
   {
@@ -268,6 +269,14 @@ const GuildConfigSchema = new mongoose.Schema(
     },
     examLocking: {
       subjects: { type: [ExamSubjectSchema], default: [] },
+    },
+    study: {
+      // One switch per feature group, all off by default (see studyConfig.js)
+      features: Object.fromEntries(
+        STUDY_FEATURES.map(({ id }) => [id, { type: Boolean, default: false }]),
+      ),
+      // YYYY-MM-DD (UTC, inclusive); empty = exam schedule not confirmed
+      scheduleConfirmedUntil: { type: String, default: "" },
     },
     qotd: {
       reminderTemplate: {
