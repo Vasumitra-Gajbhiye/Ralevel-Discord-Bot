@@ -33,6 +33,13 @@ const STUDY_FEATURES = [
     available: true,
   },
   {
+    id: "definitions",
+    label: "Definition cards",
+    description:
+      "/define asks which meaning you want, shows reviewed examples and hides restricted subjects. When off, /define works as it always has.",
+    available: true,
+  },
+  {
     id: "reports",
     label: "Private reporting",
     description: "Report a message privately to moderators.",

@@ -63,6 +63,8 @@ const {
   normalizeTermKey,
   slugifyEntryId,
   normalizeDefinitionsConfig,
+  normalizeDefinitionExtras,
+  getCurrentExtras,
 } = require("./src/definitionsConfig");
 const {
   EXAM_LOCKING_LIMITS,
@@ -154,6 +156,8 @@ module.exports = {
   normalizeTermKey,
   slugifyEntryId,
   normalizeDefinitionsConfig,
+  normalizeDefinitionExtras,
+  getCurrentExtras,
   EXAM_LOCKING_LIMITS,
   buildDefaultExamLocking,
   normalizeExamLockingConfig,

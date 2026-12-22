@@ -15,6 +15,22 @@ const ContributorSchema = new mongoose.Schema(
   { _id: false },
 );
 
+// Written and reviewed on the dashboard, never by /definition.
+const ExtrasSchema = new mongoose.Schema(
+  {
+    example: { type: String, default: "" },
+    confusedTerm: { type: String, default: "" },
+    confusedNote: { type: String, default: "" },
+    // Resource.id in @ralevel/shared/resourceCatalogue
+    resourceId: { type: String, default: "" },
+    // Shown only while this equals `revision`, so an edit hides them
+    forRevision: { type: Number, required: true },
+    reviewedBy: { type: String, required: true },
+    reviewedAt: { type: Date, required: true },
+  },
+  { _id: false },
+);
+
 const DefinitionSchema = new mongoose.Schema(
   {
     definitionId: { type: Number, required: true, unique: true },
@@ -44,6 +60,9 @@ const DefinitionSchema = new mongoose.Schema(
     revision: { type: Number, default: 1 },
 
     views: { type: Number, default: 0 },
+
+    // Optional; missing on most definitions
+    extras: ExtrasSchema,
 
     lastEditedById: { type: String, default: null },
     lastEditedAt: { type: Date, default: null },
