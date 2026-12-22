@@ -48,7 +48,7 @@ New IDs are generated via `utils/getNextSequenceId.js`, `utils/getNextPollId.js`
 
 ---
 
-## Collections (37 models)
+## Collections (38 models)
 
 ### `users` — User
 
@@ -809,6 +809,22 @@ People who can use the dashboard, managed in **Settings → Access**.
 | `createdAt` / `updatedAt` | Date | Auto timestamps |
 
 **Indexes:** `{ email: 1 }` unique, `{ discordUserId: 1 }` unique for entries that have one. The second is built when the dashboard or bot next connects; older entries are not affected.
+
+---
+
+### `manuallocks` — ManualLock
+
+**Model:** `models/manualLock.js`
+
+One document per channel locked with `/lock`, so the end of an exam lock doesn't open it. Who locked it and why are in `modlogs`.
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `_id` | String | Channel ID |
+| `guildId` | String | Guild |
+| `createdAt` / `updatedAt` | Date | Auto timestamps |
+
+**Written by:** `/lock` and `/unlock` (`utils/manualLocks.js`). Read by `systems/examLockSystem.js`
 
 ---
 

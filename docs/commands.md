@@ -465,6 +465,8 @@ See [Help queue](systems.md#21-help-queue) for how helpers use it.
 | **Discord permissions** | `BanMembers` |
 | **Role access** | admin, dcHead, srMods, jrMods |
 
+The lock stays until `/unlock`, even if an exam lock on the same channel ends or is force-unlocked first.
+
 ### `/lock-status`
 
 | | |
@@ -644,6 +646,8 @@ See [Help queue](systems.md#21-help-queue) for how helpers use it.
 | **Description** | Unlock a channel so members can send messages again |
 | **Discord permissions** | `BanMembers` |
 | **Role access** | admin, dcHead, srMods, jrMods |
+
+During an exam lock this only removes the manual lock. The channel stays locked until the exam lock ends, and the reply says so. To end an exam lock early, use **Operations → Exam locking**.
 
 ### `/unpin`
 

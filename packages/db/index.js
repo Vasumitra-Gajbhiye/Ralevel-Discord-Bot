@@ -43,6 +43,7 @@ const GuildConfig = require("./src/models/guildConfig");
 const DashboardAccess = require("./src/models/dashboardAccess");
 const ExamSession = require("./src/models/examSession");
 const ExamPaper = require("./src/models/examPaper");
+const ManualLock = require("./src/models/manualLock");
 const ChannelDirectory = require("./src/models/channelDirectory");
 const UserPrivacy = require("./src/models/userPrivacy");
 const {
@@ -154,6 +155,7 @@ module.exports = {
   DashboardAccess,
   ExamSession,
   ExamPaper,
+  ManualLock,
   ChannelDirectory,
   UserPrivacy,
   buildDefaultGuildConfig,
