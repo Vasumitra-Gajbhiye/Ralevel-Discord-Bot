@@ -8,6 +8,8 @@ export type StudyConfig = {
   features: Record<string, boolean>;
   /** YYYY-MM-DD (UTC, inclusive), or "" when the exam schedule isn't confirmed */
   scheduleConfirmedUntil: string;
+  /** "<card ID>:<revision>" of each formula card a reviewer approved */
+  approvedCards: string[];
 };
 export declare const STUDY_FEATURES: StudyFeature[];
 export declare function buildDefaultStudy(): StudyConfig;

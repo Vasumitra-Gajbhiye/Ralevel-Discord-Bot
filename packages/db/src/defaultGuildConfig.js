@@ -399,6 +399,7 @@ const DEFAULT_COMMAND_PERMISSIONS = {
   "study status": [],
   "study table": [],
   "study element": [],
+  "study formula": [],
   "Give Rep": [],
 };
 
@@ -494,6 +495,7 @@ const DEFAULT_COMMAND_EPHEMERAL = {
   "study status": true,
   "study table": true,
   "study element": true,
+  "study formula": true,
   softban: false,
   "submit-cert-details": true,
   subreddit: false,

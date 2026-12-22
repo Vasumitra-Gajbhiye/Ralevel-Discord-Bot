@@ -1,11 +1,12 @@
 /**
- * Handles the menus shown by /study status and /study element.
+ * Handles the menus shown by /study status, /study element and /study formula.
  * All state is in the custom ID and the selected value, so menus keep working
  * after a restart. Each lookup checks the feature and restrictions again.
  */
 const { canUseCommand, checkStudyAccess } = require("../utils/studyPolicy");
 const { lookupElement } = require("../utils/studyElements");
-const { ELEMENT_MENU_PREFIX } = require("../utils/studyReference");
+const { lookupFormula } = require("../utils/studyFormulas");
+const { ELEMENT_MENU_PREFIX, FORMULA_MENU_PREFIX } = require("../utils/studyReference");
 const {
   STATUS_FEATURE,
   STATUS_MENU_PREFIX,
@@ -36,6 +37,11 @@ const MENUS = [
     prefix: ELEMENT_MENU_PREFIX,
     settingKey: "study element",
     buildResult: (interaction) => lookupElement(lookupProps(interaction)),
+  },
+  {
+    prefix: FORMULA_MENU_PREFIX,
+    settingKey: "study formula",
+    buildResult: (interaction) => lookupFormula(lookupProps(interaction)),
   },
 ];
 

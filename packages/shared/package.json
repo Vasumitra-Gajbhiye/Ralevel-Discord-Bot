@@ -57,6 +57,10 @@
       "types": "./src/elements.d.ts",
       "default": "./src/elements.js"
     },
+    "./formulaCards": {
+      "types": "./src/formulaCards.d.ts",
+      "default": "./src/formulaCards.js"
+    },
     "./studySources": {
       "types": "./src/studySources.d.ts",
       "default": "./src/studySources.js"
