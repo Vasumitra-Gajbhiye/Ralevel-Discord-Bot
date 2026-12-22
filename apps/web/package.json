@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "verify:reports-api": "node scripts/verify-reports-api.js"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.5.21",

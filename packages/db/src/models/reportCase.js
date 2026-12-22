@@ -19,7 +19,9 @@ const ReporterSchema = new mongoose.Schema(
 const StaffSchema = new mongoose.Schema(
   {
     id: { type: String, required: true },
-    name: { type: String, required: true },
+    email: { type: String, required: true },
+    // From Settings → Access when they acted; may be empty
+    name: { type: String, default: "" },
   },
   { _id: false },
 );
