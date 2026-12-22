@@ -275,5 +275,6 @@ module.exports = {
   findStudySubject,
   subjectsForChannel,
   checkStudyAccess,
+  withTimeout,
   clearPaperCache,
 };

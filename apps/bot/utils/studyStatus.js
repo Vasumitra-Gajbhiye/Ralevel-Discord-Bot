@@ -10,7 +10,7 @@ const {
   StringSelectMenuBuilder,
 } = require("discord.js");
 const { truncate } = require("./definitions");
-const { STUDY_STATES, getStudySubjects } = require("./studyPolicy");
+const { STUDY_STATES, getStudySubjects, isStudyFeatureEnabled } = require("./studyPolicy");
 const { getRule, listRuleIds, REGULATIONS_URL } = require("../systems/ruleSync");
 const { getModMailChannelId } = require("../systems/modmail");
 
@@ -97,6 +97,19 @@ function modmailText(client) {
     : "Ask a moderator.";
 }
 
+/** How to tell moderators about something, with or without a message to point at. */
+function reportText(client) {
+  return [
+    isStudyFeatureEnabled("reports")
+      ? "**A message here:** open its menu and choose **Apps → Report privately**."
+      : null,
+    `**No message to point at** (a DM, a rumour, another site): ${modmailText(client)}`,
+    "Please don't send copies of papers.",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
 /** Every message sets all three fields, so an edit clears whatever was there. */
 function buildDisabledMessage() {
   return {
@@ -121,6 +134,7 @@ function buildStatusMessage(decision, client) {
     .addFields(
       { name: "Server rule", value: ruleText() },
       { name: "Questions?", value: modmailText(client) },
+      { name: "Report something", value: reportText(client) },
       { name: "Last checked", value: `<t:${checked}:f> (<t:${checked}:R>)` },
     );
 
@@ -172,6 +186,7 @@ module.exports = {
   STATUS_FEATURE,
   STATUS_SETTING_KEY,
   STATUS_MENU_PREFIX,
+  modmailText,
   subjectChoices,
   buildDisabledMessage,
   buildStatusMessage,
