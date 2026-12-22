@@ -1,6 +1,6 @@
 # Commands
 
-All 98 slash commands in the r/alevel bot, plus one message context menu ([Give Rep](#give-rep-message-context-menu)). There are **no prefix/text commands**.
+All 99 slash commands in the r/alevel bot, plus one message context menu ([Give Rep](#give-rep-message-context-menu)). There are **no prefix/text commands**.
 
 Commands are loaded at runtime from `commands/` and registered to Discord via `scripts/deploy-commands.js`.
 
@@ -262,6 +262,13 @@ Settings, subjects and exam boards live on **Settings → Definitions**. See [Sy
 | **Dependencies** | `Definition` model, `utils/definitions.js` |
 
 Shows the definition with subject, board, chapter/topic and credits (author plus everyone whose improvement was applied), and a **Suggest improvement** button that opens the edit form.
+
+**With Definition cards on** (**Settings → Study tools**, off by default):
+
+- `/define term:half-life` asks which meaning you want when more than one subject or board defines the term. Only the member who ran the command can use the menu. `half life` and `half-life` find the same entries.
+- Choosing a `board` prefers that board's version over the subject's general one.
+- The card names the subject and board above the term. It can also show a reviewed example, one commonly confused term and a study link.
+- Definitions, suggestions and edits are hidden while their subject is restricted or can't be confirmed. Approvers can still edit, delete and review.
 
 ### `/definition`
 
@@ -869,6 +876,37 @@ See [Study restrictions](systems.md#17-study-restrictions) for how the result is
 - Each card is hidden while its own subject is restricted or can't be confirmed. The other subject still works.
 
 See [Reference cards](systems.md#18-reference-cards) for sources and how to review cards.
+
+### `/resource`
+
+| | |
+|---|---|
+| **File** | `commands/study/resource.js` |
+| **Description** | Find study links, released past papers and mark schemes |
+| **Discord permissions** | None |
+| **Role access** | Public by default. Replies are always private, whatever the dashboard says |
+| **Dependencies** | `utils/resourceFinder.js`, `utils/resourceSearch.js`, `utils/cambridgePapers.js`, `utils/resourceStats.js`, `systems/study.js` (menus and buttons) |
+
+**Off by default.** Turn on **Resource finder** under **Settings → Study tools**. Covers Cambridge Chemistry 9701, Physics 9702 and Economics 9708.
+
+- **`query`** (required, autocomplete) — a course, topic, syllabus topic number or paper.
+- **`board`** (optional) — only Cambridge has links. Edexcel International and Edexcel UK are listed separately. The other boards get an honest "not covered" with a link to the website.
+- **`level`** (optional) — AS Level or A Level only (A2).
+
+| Example | Result |
+|---|---|
+| `/resource query:9702 2.1` | The lesson on equations of motion and up to two alternatives. `2.1` never matches `2.10` or `12.1` |
+| `/resource query:9702 2.1 practice` | Says there is no checked practice for the topic, then shows its notes |
+| `/resource query:P1` | Asks which course, then which paper |
+| `/resource query:9702/21 mj24 ms` | The mark scheme for component 21, May/June 2024, with the matching question paper |
+| `/resource query:9702/21 mj22 ms` | Says there is no checked link, then offers **Browse archive** |
+| `/resource query:9708 paper 2` | Asks for the variant, series and year, and lists the papers that fit |
+
+- Paper requests can also be written `9702_s22_qp_21`, `9702/42/O/N/23` or `march 2024 9702/12`. The reply repeats how the request was read.
+- **Helpful** and **Still stuck** add one to a monthly total. **Still stuck** points to `/helper` and posts nothing.
+- A course's links are hidden while its subject is restricted or can't be confirmed, including in menus and cards that are already open.
+
+See [Resource finder](systems.md#19-resource-finder) for where links come from and how to withdraw one.
 
 ---
 

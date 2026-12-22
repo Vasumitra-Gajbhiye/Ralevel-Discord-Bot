@@ -40,7 +40,7 @@ r-alevel bot code/
 ├── Dockerfile
 ├── .env.example
 │
-├── commands/                # 98 slash commands + 1 context menu in 17 category folders
+├── commands/                # 99 slash commands + 1 context menu in 17 category folders
 │   ├── applications/
 │   ├── certificates/
 │   ├── confessions/
@@ -199,7 +199,7 @@ Five separate modules each register `interactionCreate` and self-filter:
 | `systems/certificates.js` | Certificate buttons and modals |
 | `systems/confessions.js` | Confession submit/approve/reply |
 | `systems/polls.js` | Poll vote and results buttons |
-| `systems/study.js` | `/study` menus (subject, element and formula choices) |
+| `systems/study.js` | `/study` and `/resource` menus, and the `/resource` feedback buttons |
 
 There is no central interaction router (unlike messages).
 
@@ -316,6 +316,6 @@ Unused in code (likely accidental): `next-themes`, direct `mongodb` driver impor
 ## Related docs
 
 - [Systems](systems.md) — detailed breakdown of each system module
-- [Commands](commands.md) — all 98 slash commands
+- [Commands](commands.md) — all 99 slash commands
 - [Database](database.md) — MongoDB and Redis reference
 - [Deployment](deployment.md) — production setup
