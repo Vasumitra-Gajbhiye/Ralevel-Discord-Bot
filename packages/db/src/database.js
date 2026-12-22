@@ -10,6 +10,7 @@ const DefinitionRequest = require("./models/definitionRequest");
 const ReportCase = require("./models/reportCase");
 const HelpQuestion = require("./models/helpQuestion");
 const CommunityAnswer = require("./models/communityAnswer");
+const ExamReminder = require("./models/examReminder");
 
 async function seedCounter(counterName, maxValue) {
   if (maxValue <= 0) return;
@@ -74,6 +75,8 @@ module.exports = async () => {
   await HelpQuestion.init();
   // One suggestion per sent preview relies on the unique previewId index.
   await CommunityAnswer.init();
+  // The limit per member and one reminder per double click rely on the unique indexes.
+  await ExamReminder.init();
 
   console.log("✅ MongoDB Connected");
 };

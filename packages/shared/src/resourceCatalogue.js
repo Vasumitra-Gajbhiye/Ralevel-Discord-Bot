@@ -475,8 +475,8 @@ function getResourceTitle({ ref, title }) {
 }
 
 /** Whether nobody has checked the link for so long that it may have moved. */
-function isResourceStale({ verifiedOn }, now = new Date()) {
-  return now.getTime() - Date.parse(`${verifiedOn}T00:00:00Z`) > STALE_AFTER_DAYS * DAY_MS;
+function isResourceStale({ verifiedOn, staleAfterDays = STALE_AFTER_DAYS }, now = new Date()) {
+  return now.getTime() - Date.parse(`${verifiedOn}T00:00:00Z`) > staleAfterDays * DAY_MS;
 }
 
 module.exports = {

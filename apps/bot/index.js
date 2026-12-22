@@ -26,6 +26,7 @@ const {
   startHelpQueueSweeper,
 } = require("./systems/helpQueue");
 const { communityAnswersSystem } = require("./systems/communityAnswers");
+const { examRemindersSystem, startReminderSweeper } = require("./systems/examReminders");
 const ruleSyncSystem = require("./systems/ruleSync");
 const modmailSystem = require("./systems/modmail");
 const modDmSystem = require("./systems/modDm");
@@ -74,6 +75,7 @@ async function connect(intentConfig) {
   reportSystem(client);
   helpQueueSystem(client);
   communityAnswersSystem(client);
+  examRemindersSystem(client);
   ruleSyncSystem(client);
   const { handleModmailDm, handleModmailStaffReply } = modmailSystem(client);
   const { handleModDmUserMessage, handleModDmStaffReply } = modDmSystem(client);
@@ -100,6 +102,7 @@ async function connect(intentConfig) {
   examLockSystem(client);
   startReportNotices(client);
   startHelpQueueSweeper(client);
+  startReminderSweeper(client);
 }
 
 async function connectWithFallback(intentConfig) {

@@ -4,7 +4,8 @@ const { SlashCommandSubcommandBuilder } = require("discord.js");
  * Turns command modules that export `subcommand(builder)`, `execute` and
  * optionally `autocomplete` into one slash command with a subcommand each.
  * Role gates and ephemeral settings are stored per subcommand
- * ("sticky add"), see getCommandSettingKey in systems/commands.js.
+ * ("sticky add"), see getCommandSettingKey in systems/commands.js. A handler with
+ * `alwaysPrivate: true` ignores its ephemeral setting.
  */
 function buildSubcommandCommand(builder, handlers) {
   const handlersByName = new Map();
@@ -21,6 +22,10 @@ function buildSubcommandCommand(builder, handlers) {
   return {
     data: builder,
     subcommandSettings: true,
+    alwaysPrivate: (interaction) => getHandler(interaction).alwaysPrivate === true,
+    alwaysPrivateSubcommands: [...handlersByName]
+      .filter(([, handler]) => handler.alwaysPrivate === true)
+      .map(([name]) => name),
 
     async autocomplete(interaction) {
       const handler = getHandler(interaction);

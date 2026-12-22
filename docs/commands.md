@@ -890,7 +890,7 @@ Give Rep never reads the message text, so the `/privacy message-content` opt-out
 | **File** | `commands/study/study.js` (routes to the files below) |
 | **Discord permissions** | None |
 | **Role access** | Set per subcommand; public by default |
-| **Dependencies** | `utils/studyPolicy.js`, `utils/studyStatus.js`, `utils/studyReference.js`, `utils/studyElements.js`, `utils/studyFormulas.js`, `systems/study.js`, `systems/ruleSync.js` |
+| **Dependencies** | `utils/studyPolicy.js`, `utils/studyStatus.js`, `utils/studyReference.js`, `utils/studyElements.js`, `utils/studyFormulas.js`, `utils/resultsGuide.js`, `utils/timetableFinder.js`, `utils/reminder*.js`, `systems/study.js`, `systems/examReminders.js`, `systems/ruleSync.js` |
 
 | Subcommand | File | Description |
 |---|---|---|
@@ -898,8 +898,11 @@ Give Rep never reads the message text, so the `/privacy message-content` opt-out
 | `/study table` | `table.js` | Link to the interactive RSC periodic table. Private by default |
 | `/study element` | `element.js` | Look up one of the 118 elements. Private by default |
 | `/study formula` | `formula.js` | Look up a formula, its symbols, units and source. Private by default |
+| `/study results` | `results.js` | Find official grade thresholds, grade boundaries or the UMS converter. Private by default |
+| `/study exams` | `exams.js` | Find the official exam timetable for a board and zone. Always private, whatever the dashboard says |
+| `/study reminders` | `reminders.js` | Get a DM before an exam, at a time the member enters. Always private, whatever the dashboard says |
 
-**Off by default.** Turn on **Discussion status** and **Reference cards** under **Settings → Study tools**. Until then the commands reply that the feature isn't on. Menus belong to the member who ran the command and keep working after a bot restart.
+**Off by default.** Turn on **Discussion status**, **Reference cards**, **Results guide**, **Timetable finder** and **Exam reminders** under **Settings → Study tools**. Until then the commands reply that the feature isn't on. Menus belong to the member who ran the command and keep working after a bot restart.
 
 #### `/study status`
 
@@ -935,6 +938,63 @@ See [Study restrictions](systems.md#17-study-restrictions) for how the result is
 - Each card is hidden while its own subject is restricted or can't be confirmed. The other subject still works.
 
 See [Reference cards](systems.md#18-reference-cards) for sources and how to review cards.
+
+#### `/study results`
+
+- **`subject`** (required, autocomplete) — a name or code: `Physics`, `9702`, `YPH11`, `9PH0`.
+- **`qualification`** (optional) — Cambridge International AS & A Level, Pearson Edexcel International A Level, or a UK A Level from AQA, OCR or Pearson Edexcel.
+- **`series`** (optional, autocomplete) — when the exams were, e.g. `June 2026` or `mj26`.
+- **`papers`** (optional, Cambridge only) — paper codes, e.g. `11 21 31 41 51`.
+
+Anything missing or unclear opens a menu. `physics` alone asks which board, because each has its own papers and grading.
+
+| Example | Result |
+|---|---|
+| `/study results subject:9702 series:June 2026 papers:11 21 31 41 51` | Cambridge's threshold document for Physics, and which row to read |
+| The same without `papers` | The document, and a menu of the combinations in it |
+| `papers:11 22 31 41 51` | Says that isn't a combination in the document |
+| `/study results subject:9700 series:June 2023` | Cambridge's page for that series, because there is no exact document yet |
+| `/study results subject:YPH11 series:June 2026` | Pearson's raw mark and UMS converter, and the grade boundaries |
+| `series:June 2027` | Says the series isn't over |
+
+- Every card names the board, says it's a past series, explains the terms and shows when the link was checked.
+- It never predicts a grade, and never asks for marks or a result slip. Nothing is stored.
+- Hidden while the subject is restricted or can't be confirmed. A subject that isn't in **Settings → Exam subjects** can't be confirmed.
+
+See [Results guide](systems.md#23-results-guide) for the sources and how to add a series.
+
+#### `/study exams`
+
+- **`board`** (optional) — Cambridge International (default), Pearson Edexcel, AQA, OCR or another board.
+- **`series`** (optional, autocomplete) — Cambridge only, e.g. `June 2027`.
+
+1. Cambridge students choose the series, then their administrative zone, then confirm that their centre told them that zone. Nothing is preselected or guessed.
+2. The card opens that zone's official timetable. It shows the series, the zone, whether the timetable is final or provisional, its version and when the link was checked.
+3. **I don't know my zone** and **I'm not sure** explain how to find out. They never show a timetable.
+
+- For the other boards it opens their official timetable page. An unsupported board gets no link.
+- Every card explains the timetable, the Key Time (Cambridge), the centre's start time and this server's discussion restriction, and says to check with the centre.
+- It never shows an exam date, never asks for a school, location or candidate number, and saves nothing.
+- It works while subjects are restricted, because it never asks for a subject.
+
+See [Timetable finder](systems.md#24-timetable-finder).
+
+#### `/study reminders`
+
+No options. It opens the member's own list.
+
+1. **Add a reminder** opens a form: date, local start time, IANA time zone (such as `Asia/Kolkata`) and an optional subject from the server's exam subjects. Nothing is suggested, and there is no free text.
+2. If something doesn't fit, the reply says what and **Fix it** reopens the form with everything still filled in. A city such as `london` gives a menu of full names. A time the clocks skip is refused, and one that happens twice asks which.
+3. The preview shows the centre's local time, the same moment as a Discord timestamp and when the DMs will come: 1 day before, 1 hour before or both.
+4. **Turn on reminder** saves it. Nothing is saved before that.
+
+- Choosing one in the list lets the member **Change**, **Pause**, **Resume** or **Cancel** it. Cancelling deletes it at once.
+- Up to 20 per member, at most a year ahead. Deleted a day after the exam.
+- Only by DM. If one doesn't get through, nothing is posted anywhere else and the list says so.
+- Every step says that the member entered the time and that the centre comes first.
+- Members who lose access to the command get no more DMs from it.
+
+See [Exam reminders](systems.md#25-exam-reminders).
 
 ### `/resource`
 
@@ -1070,9 +1130,9 @@ Task commands are channel-scoped — they only work in `GRAPHIC_CHANNEL`, `DEV_C
 | **Role access** | Public |
 | **Dependencies** | `UserPrivacy` model, `utils/contentOptOut.js`, `utils/deleteUserData.js`; links to `https://ralevel.com/legal/ralevel-bot/privacy-policy` |
 
-- **`status`** — shows the opt-out setting and what the bot stores about the member: XP and message count (including pending XP in Redis), reputation, rep-grant records, poll votes, their privacy preferences and what is kept about help questions and suggested answers. It explains how private reports are stored in the same words for everyone, and never says whether this member has sent one, because `/privacy` replies can be made public in the dashboard.
+- **`status`** — shows the opt-out setting and what the bot stores about the member: XP and message count (including pending XP in Redis), reputation, rep-grant records, poll votes, their privacy preferences and what is kept about exam reminders, help questions and suggested answers. It explains how private reports are stored in the same words for everyone, and never says whether this member has sent one, because `/privacy` replies can be made public in the dashboard.
 - **`message-content`** — `off` opts the member out: the bot stops reading the member's message text for reputation thank-you detection and sticky line counting (see [Systems](systems.md#4-reputation-system)). It does not apply to modmail / moderator DM relays (the member or staff is explicitly sending that message through the bot) or moderation tools such as `/purge` filters. XP counting never reads message text. `on` turns reading back on.
-- **`delete-my-data`** — Confirm / Cancel buttons scoped to the member, expiring after 60 seconds. On confirm, deletes the member's `User` document (XP, message count), `Reputation` document, `RepGrant` records they gave or received, `PollVote` documents (and legacy votes embedded on `Poll`), `XpFlushGrant` ledger rows, records of help questions they asked (and their ID on ones they helped with), answers they suggested that were never approved (and their ID on approved ones, whose text stays), their ID in every private report (`ReportCase`) and pending XP in Redis (`HDEL` from `xp:pending:<guildId>`, `xp:boosters:<guildId>` and any orphaned `xp:draining*` hashes). Removes rank and reputation tier roles when those features are on. Keeps the `UserPrivacy` preference. The report cases themselves stay, with the same count. Does **not** delete moderation records (including reports about the member's own messages), modmail tickets, confessions, certificates, XP bans or rep bans. Members are pointed to modmail for those.
+- **`delete-my-data`** — Confirm / Cancel buttons scoped to the member, expiring after 60 seconds. On confirm, deletes the member's `User` document (XP, message count), `Reputation` document, `RepGrant` records they gave or received, `PollVote` documents (and legacy votes embedded on `Poll`), `XpFlushGrant` ledger rows, records of help questions they asked (and their ID on ones they helped with), answers they suggested that were never approved (and their ID on approved ones, whose text stays), their exam reminders, their ID in every private report (`ReportCase`) and pending XP in Redis (`HDEL` from `xp:pending:<guildId>`, `xp:boosters:<guildId>` and any orphaned `xp:draining*` hashes). Removes rank and reputation tier roles when those features are on. Keeps the `UserPrivacy` preference. The report cases themselves stay, with the same count. Does **not** delete moderation records (including reports about the member's own messages), modmail tickets, confessions, certificates, XP bans or rep bans. Members are pointed to modmail for those.
   - Once per 24 hours per member (`UserPrivacy.dataDeletedAt`)
   - Takes the XP flush lock while deleting. If a flush is running, nothing is deleted and the member is asked to retry in a minute
   - Logs one line to the console: user ID and counts of what was deleted, no content. It doesn't mention reports, since that would show who had sent one. It deliberately skips `logModAction`, which would write a `ModLog` entry into the member's moderation history

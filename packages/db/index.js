@@ -38,6 +38,7 @@ const HelpQuestion = require("./src/models/helpQuestion");
 const HelpStat = require("./src/models/helpStat");
 const CommunityAnswer = require("./src/models/communityAnswer");
 const TopicGap = require("./src/models/topicGap");
+const ExamReminder = require("./src/models/examReminder");
 const GuildConfig = require("./src/models/guildConfig");
 const DashboardAccess = require("./src/models/dashboardAccess");
 const ExamSession = require("./src/models/examSession");
@@ -88,6 +89,8 @@ const reportCases = require("./src/reportCases");
 const helpQuestions = require("./src/helpQuestions");
 const answerConfig = require("./src/answerConfig");
 const communityAnswers = require("./src/communityAnswers");
+const reminderConfig = require("./src/reminderConfig");
+const examReminders = require("./src/examReminders");
 const {
   MERGED_SUBCOMMAND_KEYS,
   migrateGuildConfigDocument,
@@ -146,6 +149,7 @@ module.exports = {
   HelpStat,
   CommunityAnswer,
   TopicGap,
+  ExamReminder,
   GuildConfig,
   DashboardAccess,
   ExamSession,
@@ -186,6 +190,8 @@ module.exports = {
   ...helpQuestions,
   ...answerConfig,
   ...communityAnswers,
+  ...reminderConfig,
+  ...examReminders,
   DEFAULT_QOTD_REMINDER_TEMPLATE,
   DEFAULT_MODMAIL_CATEGORIES,
   MERGED_SUBCOMMAND_KEYS,

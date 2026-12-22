@@ -1632,7 +1632,7 @@
           {
             "type": 1,
             "name": "delete-my-data",
-            "description": "Delete your XP, message count, reputation and poll votes.",
+            "description": "Delete your XP, message count, reputation, poll votes and exam reminders.",
             "options": []
           }
         ],
@@ -2440,6 +2440,113 @@
                 "required": false
               }
             ]
+          },
+          {
+            "type": 1,
+            "name": "results",
+            "description": "Find official grade thresholds or the raw mark and UMS converter",
+            "options": [
+              {
+                "autocomplete": true,
+                "type": 3,
+                "name": "subject",
+                "description": "Subject name or code, e.g. Physics, 9702 or YPH11",
+                "required": true,
+                "max_length": 100
+              },
+              {
+                "type": 3,
+                "choices": [
+                  {
+                    "name": "Cambridge International AS & A Level",
+                    "value": "cambridge"
+                  },
+                  {
+                    "name": "Pearson Edexcel International A Level",
+                    "value": "pearson-ial"
+                  },
+                  {
+                    "name": "AQA A Level (UK)",
+                    "value": "aqa"
+                  },
+                  {
+                    "name": "OCR A Level (UK)",
+                    "value": "ocr"
+                  },
+                  {
+                    "name": "Pearson Edexcel A Level (UK)",
+                    "value": "pearson-uk"
+                  }
+                ],
+                "name": "qualification",
+                "description": "Which A Level you take",
+                "required": false
+              },
+              {
+                "autocomplete": true,
+                "type": 3,
+                "name": "series",
+                "description": "When you sat the exams, e.g. June 2026",
+                "required": false,
+                "max_length": 50
+              },
+              {
+                "type": 3,
+                "name": "papers",
+                "description": "Cambridge only: your paper codes, e.g. 11 21 31 41 51",
+                "required": false,
+                "max_length": 100
+              }
+            ]
+          },
+          {
+            "type": 1,
+            "name": "exams",
+            "description": "Find the official exam timetable for your board and zone",
+            "options": [
+              {
+                "type": 3,
+                "choices": [
+                  {
+                    "name": "Cambridge International",
+                    "value": "cambridge"
+                  },
+                  {
+                    "name": "Pearson Edexcel (International and UK)",
+                    "value": "pearson"
+                  },
+                  {
+                    "name": "AQA",
+                    "value": "aqa"
+                  },
+                  {
+                    "name": "OCR",
+                    "value": "ocr"
+                  },
+                  {
+                    "name": "Another board",
+                    "value": "other"
+                  }
+                ],
+                "name": "board",
+                "description": "Your exam board. Cambridge if you leave it out",
+                "required": false
+              },
+              {
+                "autocomplete": true,
+                "type": 3,
+                "name": "series",
+                "description": "Cambridge only: when your exams are, e.g. June 2027",
+                "required": false,
+                "max_length": 50
+              }
+            ]
+          },
+          {
+            "type": 1,
+            "name": "reminders",
+            "description": "Get a private DM before an exam, at a time you enter yourself",
+            "options": []
           }
         ],
         "name": "study",
@@ -2450,7 +2557,14 @@
         "study status",
         "study table",
         "study element",
-        "study formula"
+        "study formula",
+        "study results",
+        "study exams",
+        "study reminders"
+      ],
+      "alwaysPrivateSubcommands": [
+        "exams",
+        "reminders"
       ]
     },
     {

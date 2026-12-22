@@ -9,7 +9,6 @@ const {
   RESOURCE_KINDS,
   getActiveResources,
   getResourceTitle,
-  isResourceStale,
 } = require("@ralevel/shared/resourceCatalogue");
 const { STUDY_COURSES } = require("@ralevel/shared/studySources");
 const { OTHER_TOPIC } = require("@ralevel/shared/studyTopics");
@@ -44,6 +43,7 @@ const {
   buildNotice,
   buildReferenceMenu,
   checkCourseAccess,
+  checkedText,
   courseLabel,
 } = require("./studyReference");
 const { countTopicGap, getRequestTopicId, getResourceTopicId } = require("./topicGaps");
@@ -122,18 +122,6 @@ function describeKind({ kind, course, level, collection }) {
   ]
     .filter(Boolean)
     .join(" · ");
-}
-
-function checkedText(resource, now) {
-  const date = new Date(`${resource.verifiedOn}T00:00:00Z`).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
-  return isResourceStale(resource, now)
-    ? `⚠️ Link last checked ${date}, so it may have changed`
-    : `Link checked ${date}`;
 }
 
 const listLink = (r) => `- [${getResourceTitle(r)}](${r.url}) (${describeKind(r)})`;

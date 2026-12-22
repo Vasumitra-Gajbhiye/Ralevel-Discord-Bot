@@ -59,4 +59,7 @@ export declare function getActiveResources(
   resources?: Resource[],
 ): Resource[];
 export declare function getResourceTitle(resource: Pick<Resource, "ref" | "title">): string;
-export declare function isResourceStale(resource: Pick<Resource, "verifiedOn">, now?: Date): boolean;
+export declare function isResourceStale(
+  resource: Pick<Resource, "verifiedOn"> & { staleAfterDays?: number },
+  now?: Date,
+): boolean;

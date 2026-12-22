@@ -116,6 +116,11 @@ function createTracker() {
       record("deleteAnswerData");
       assert(userId === "leaver", "only the member's own suggestions");
     },
+    // A store function, checked in verify-study-reminders.js
+    deleteReminderData: async (userId) => {
+      record("deleteReminderData");
+      assert(userId === "leaver", "only the member's own reminders");
+    },
     // A store function, checked in verify-help-queue.js
     deleteHelpData: async (userId) => {
       record("deleteHelpData");
@@ -430,6 +435,7 @@ async function testDeleteTouchesOnlyEngagementData() {
     console.log = originalLog;
   }
   assert(logged.length === 1 && !/report/i.test(logged[0]), "the log line must not say the member sent reports");
+  assert(!/reminder/i.test(logged[0]), "or that they had exam reminders");
   assert(!/report/i.test(JSON.stringify(result)), "nor does the result");
 
   assert(result.busy === false, "should not report busy when lock is free");
@@ -445,6 +451,7 @@ async function testDeleteTouchesOnlyEngagementData() {
     "ReportCase.updateMany",
     "deleteHelpData",
     "deleteAnswerData",
+    "deleteReminderData",
     "UserPrivacy.updateOne",
   ];
   const touched = [...new Set(tracker.touched)].sort();
@@ -583,6 +590,8 @@ async function testRepliesDontRevealReports() {
   });
   assert(reply.includes("If you've used **Report privately**"), "status explains what is kept");
   assert(!tracker.touched.some((t) => t.startsWith("ReportCase")), "without looking up this member's reports");
+  assert(reply.includes("Exam reminders you turned on"), "status covers exam reminders");
+  assert(!tracker.touched.some((t) => /reminder/i.test(t)), "without saying whether this member has any");
 }
 
 async function main() {

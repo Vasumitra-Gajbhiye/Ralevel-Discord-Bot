@@ -1,6 +1,6 @@
 /**
- * Handles the menus and buttons shown by /study status, /study element,
- * /study formula and /resource. All state is in the custom ID and the selected
+ * Handles the menus and buttons shown by /study status, element, formula,
+ * results and exams, and by /resource. All state is in the custom ID and the selected
  * value, so they keep working after a restart. Each lookup checks the feature
  * and restrictions again.
  */
@@ -13,6 +13,11 @@ const {
   answerFeedback,
   lookupResourceChoice,
 } = require("../utils/resourceFinder");
+const {
+  RESULTS_MENU_PREFIX,
+  RESULTS_SETTING_KEY,
+  lookupResultsChoice,
+} = require("../utils/resultsGuide");
 const { canUseCommand, checkStudyAccess } = require("../utils/studyPolicy");
 const { lookupElement } = require("../utils/studyElements");
 const { lookupFormula } = require("../utils/studyFormulas");
@@ -23,6 +28,11 @@ const {
   STATUS_SETTING_KEY,
   buildStatusMessage,
 } = require("../utils/studyStatus");
+const {
+  TIMETABLE_PREFIX,
+  TIMETABLE_SETTING_KEY,
+  lookupTimetableChoice,
+} = require("../utils/timetableFinder");
 
 const lookupProps = (interaction) => ({
   query: interaction.values[0],
@@ -63,6 +73,22 @@ const MENUS = [
         guild: interaction.guild,
       }),
   },
+  {
+    prefix: RESULTS_MENU_PREFIX,
+    settingKey: RESULTS_SETTING_KEY,
+    buildResult: (interaction) =>
+      lookupResultsChoice({
+        value: interaction.values[0],
+        userId: interaction.user.id,
+        guild: interaction.guild,
+      }),
+  },
+  {
+    prefix: TIMETABLE_PREFIX,
+    settingKey: TIMETABLE_SETTING_KEY,
+    buildResult: (interaction) =>
+      lookupTimetableChoice({ value: interaction.values[0], userId: interaction.user.id }),
+  },
 ];
 
 // Cards whose feedback is being counted. The edit then removes the buttons, so
@@ -93,6 +119,15 @@ const feedbackButton = (prefix, kind) => ({
 const BUTTONS = [
   feedbackButton(HELPFUL_PREFIX, "helpful"),
   feedbackButton(STUCK_PREFIX, "stillStuck"),
+  {
+    prefix: TIMETABLE_PREFIX,
+    settingKey: TIMETABLE_SETTING_KEY,
+    buildResult: (interaction) =>
+      lookupTimetableChoice({
+        value: interaction.customId.slice(TIMETABLE_PREFIX.length).split(":")[1],
+        userId: interaction.user.id,
+      }),
+  },
 ];
 
 async function handleComponent(interaction, { prefix, settingKey, buildResult }) {
@@ -129,7 +164,8 @@ function studySystem(client) {
     try {
       await handleComponent(interaction, component);
     } catch (err) {
-      console.error(`[study] ${component.prefix} failed:`, err);
+      // Not the whole error: Discord's include the message that was sent.
+      console.error(`[study] ${component.prefix} failed:`, err?.stack ?? err);
       const failure = {
         content: "❌ I couldn't look that up. Please try again.",
         ephemeral: true,
