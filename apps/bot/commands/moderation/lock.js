@@ -6,6 +6,7 @@ const {
 } = require("discord.js");
 const logModAction = require("../../utils/logModAction.js");
 const { lockChannel } = require("../../utils/channelLock.js");
+const { recordManualLock, withChannelQueue } = require("../../utils/manualLocks.js");
 
 const generateId = require("../../utils/generateId.js");
 
@@ -33,7 +34,10 @@ module.exports = {
     const channel = interaction.options.getChannel("channel");
     const reason = interaction.options.getString("reason");
 
-    await lockChannel(channel);
+    await withChannelQueue(channel.id, async () => {
+      await lockChannel(channel);
+      await recordManualLock(channel);
+    });
 
     const actionId = generateId();
 
