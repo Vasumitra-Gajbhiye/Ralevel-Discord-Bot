@@ -40,7 +40,7 @@ r-alevel bot code/
 ├── Dockerfile
 ├── .env.example
 │
-├── commands/                # 97 slash commands + 1 context menu in 16 category folders
+├── commands/                # 98 slash commands + 1 context menu in 17 category folders
 │   ├── applications/
 │   ├── certificates/
 │   ├── confessions/
@@ -51,6 +51,7 @@ r-alevel bot code/
 │   ├── secondweb/
 │   ├── sethelper/
 │   ├── sticky/
+│   ├── study/
 │   ├── task/
 │   ├── utility/
 │   └── web/
@@ -188,9 +189,9 @@ client.on(Events.MessageCreate, async (message) => {
 
 Handlers run **in parallel**. Each has its own try/catch — one failure does not block others.
 
-### InteractionCreate — four listeners
+### InteractionCreate — five listeners
 
-Four separate modules each register `interactionCreate` and self-filter:
+Five separate modules each register `interactionCreate` and self-filter:
 
 | Module | Handles |
 |--------|---------|
@@ -198,6 +199,7 @@ Four separate modules each register `interactionCreate` and self-filter:
 | `systems/certificates.js` | Certificate buttons and modals |
 | `systems/confessions.js` | Confession submit/approve/reply |
 | `systems/polls.js` | Poll vote and results buttons |
+| `systems/study.js` | `/study status` subject menu |
 
 There is no central interaction router (unlike messages).
 
@@ -314,6 +316,6 @@ Unused in code (likely accidental): `next-themes`, direct `mongodb` driver impor
 ## Related docs
 
 - [Systems](systems.md) — detailed breakdown of each system module
-- [Commands](commands.md) — all 97 slash commands
+- [Commands](commands.md) — all 98 slash commands
 - [Database](database.md) — MongoDB and Redis reference
 - [Deployment](deployment.md) — production setup
