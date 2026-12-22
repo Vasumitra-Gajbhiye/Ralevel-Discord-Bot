@@ -5,16 +5,24 @@ import { requireAllowlistedAuth } from "@/lib/auth";
 import {
   deleteAccessEntryById,
   findAccessEntryById,
+  findReportReviewer,
+  isPermanentReportReviewer,
   normalizeEmail,
   SEED_EMAIL,
+  setReportAccess,
   upsertAccessLabel,
 } from "@/lib/access";
 
 export const dynamic = "force-dynamic";
 
-const updateNameSchema = z.object({
-  name: z.string().trim().max(120),
-});
+const updateEntrySchema = z
+  .object({
+    name: z.string().trim().max(120).optional(),
+    canReviewReports: z.boolean().optional(),
+  })
+  .refine((body) => Object.values(body).some((value) => value !== undefined), {
+    message: "Nothing to change",
+  });
 
 export async function PATCH(
   request: Request,
@@ -38,26 +46,44 @@ export async function PATCH(
     }
 
     const body = await request.json();
-    const parsed = updateNameSchema.safeParse(body);
+    const parsed = updateEntrySchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: parsed.error.issues[0]?.message ?? "Invalid name" },
+        { error: parsed.error.issues[0]?.message ?? "Invalid change" },
         { status: 400 },
       );
     }
 
-    await upsertAccessLabel(entry.email, parsed.data.name);
+    const { name, canReviewReports } = parsed.data;
+    if (canReviewReports !== undefined) {
+      // Otherwise anyone on the allowlist could give it to themselves.
+      if (!(await findReportReviewer(authResult.email))) {
+        return NextResponse.json(
+          { error: "Only someone with report access can change it" },
+          { status: 403 },
+        );
+      }
+      if (!canReviewReports && isPermanentReportReviewer(entry.email)) {
+        return NextResponse.json(
+          { error: "This admin always has report access" },
+          { status: 400 },
+        );
+      }
+      await setReportAccess(id, canReviewReports);
+    }
+    if (name !== undefined) await upsertAccessLabel(entry.email, name);
 
     return NextResponse.json({
       entry: {
         ...entry,
-        name: parsed.data.name,
+        name: name ?? entry.name,
+        canReviewReports: canReviewReports ?? entry.canReviewReports,
       },
     });
   } catch (err) {
     console.error("[PATCH /api/access/[id]]", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Failed to update name" },
+      { error: err instanceof Error ? err.message : "Failed to update entry" },
       { status: 500 },
     );
   }

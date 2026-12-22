@@ -10,6 +10,7 @@ type AccessEntry = {
   id: string;
   email: string;
   name: string;
+  canReviewReports: boolean;
   createdAt: number;
 };
 
@@ -26,6 +27,8 @@ export default function AccessPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState("");
   const [savingName, setSavingName] = useState(false);
+  const [canGrantReports, setCanGrantReports] = useState(false);
+  const [savingReportsId, setSavingReportsId] = useState<string | null>(null);
 
   const currentEmail =
     user?.primaryEmailAddress?.emailAddress?.toLowerCase() ?? null;
@@ -40,6 +43,7 @@ export default function AccessPage() {
         throw new Error(data.error || "Failed to load access list");
       }
       setEntries(data.entries ?? []);
+      setCanGrantReports(data.canGrantReports === true);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load access list");
     } finally {
@@ -118,6 +122,34 @@ export default function AccessPage() {
     }
   }
 
+  async function toggleReports(entry: AccessEntry) {
+    const canReviewReports = !entry.canReviewReports;
+    setSavingReportsId(entry.id);
+    setStatus(null);
+    setError(null);
+    try {
+      const res = await fetch(`/api/access/${entry.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ canReviewReports }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to change report access");
+      }
+      setEntries((current) =>
+        current.map((e) => (e.id === entry.id ? { ...e, canReviewReports } : e)),
+      );
+      setStatus(
+        `${entry.name || entry.email} ${canReviewReports ? "can now" : "can no longer"} see private reports`,
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to change report access");
+    } finally {
+      setSavingReportsId(null);
+    }
+  }
+
   async function confirmRemove() {
     if (!pendingRemove) return;
     setRemoving(true);
@@ -158,7 +190,8 @@ export default function AccessPage() {
         <div className="row row-between">
           <p className="muted" style={{ margin: 0 }}>
             {entries.length} allowlisted {entries.length === 1 ? "person" : "people"}.
-            Only these emails can access the dashboard.
+            Only these emails can access the dashboard. Private reports need the
+            Reports tick as well, which only someone who has it can give.
           </p>
           <button
             type="button"
@@ -175,6 +208,7 @@ export default function AccessPage() {
               <tr>
                 <th>Name</th>
                 <th>Email</th>
+                <th>Reports</th>
                 <th>Added</th>
                 <th />
               </tr>
@@ -182,7 +216,7 @@ export default function AccessPage() {
             <tbody>
               {entries.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="muted" style={{ textAlign: "center" }}>
+                  <td colSpan={5} className="muted" style={{ textAlign: "center" }}>
                     No allowlisted people yet. Click &quot;Add person&quot; to get
                     started.
                   </td>
@@ -238,6 +272,20 @@ export default function AccessPage() {
                         )}
                       </td>
                       <td className="mono">{entry.email}</td>
+                      <td>
+                        <input
+                          type="checkbox"
+                          aria-label={`${entry.name || entry.email} can see private reports`}
+                          checked={entry.canReviewReports}
+                          disabled={!canGrantReports || savingReportsId !== null}
+                          title={
+                            canGrantReports
+                              ? "Can see and handle private reports"
+                              : "Only someone with report access can change this"
+                          }
+                          onChange={() => void toggleReports(entry)}
+                        />
+                      </td>
                       <td className="muted">
                         {new Date(entry.createdAt).toLocaleString()}
                       </td>

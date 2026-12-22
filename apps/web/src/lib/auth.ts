@@ -1,6 +1,6 @@
 import { auth, currentUser } from "@clerk/nextjs/server";
 import type { User } from "@clerk/nextjs/server";
-import { isEmailAllowlisted } from "@/lib/access";
+import { findReportReviewer, isEmailAllowlisted } from "@/lib/access";
 
 export async function requireAuth(): Promise<string | null> {
   const { userId } = await auth();
@@ -37,4 +37,18 @@ export async function requireAllowlistedAuth(): Promise<AllowlistAuthResult> {
   }
 
   return { authorized: true, userId, email };
+}
+
+export type ReportAuthResult =
+  | { authorized: true; userId: string; email: string; name: string }
+  | { authorized: false; status: 401 | 403 };
+
+/** Dashboard access plus the separate Reports permission (Settings → Access). */
+export async function requireReportAccess(): Promise<ReportAuthResult> {
+  const authResult = await requireAllowlistedAuth();
+  if (!authResult.authorized) return authResult;
+
+  const reviewer = await findReportReviewer(authResult.email);
+  if (!reviewer) return { authorized: false, status: 403 };
+  return { ...authResult, name: reviewer.name };
 }

@@ -11,6 +11,7 @@ type DashboardAccessDoc = {
   _id: { toString(): string };
   email: string;
   name?: string;
+  canReviewReports?: boolean;
   createdAt: Date;
 };
 
@@ -18,6 +19,7 @@ export type AccessEntry = {
   id: string;
   email: string;
   name: string;
+  canReviewReports: boolean;
   createdAt: number;
 };
 
@@ -36,6 +38,12 @@ function getEnvAdminEmails(): string[] {
     .filter(Boolean);
 }
 
+/** These emails always have report access, so someone can always grant it. */
+export function isPermanentReportReviewer(email: string): boolean {
+  const normalized = normalizeEmail(email);
+  return normalized === SEED_EMAIL || getEnvAdminEmails().includes(normalized);
+}
+
 export function invalidateAllowlistCache(): void {
   allowlistCache = null;
 }
@@ -45,6 +53,8 @@ function docToEntry(doc: DashboardAccessDoc): AccessEntry {
     id: doc._id.toString(),
     email: doc.email,
     name: doc.name ?? "",
+    canReviewReports:
+      doc.canReviewReports === true || isPermanentReportReviewer(doc.email),
     createdAt: new Date(doc.createdAt).getTime(),
   };
 }
@@ -87,6 +97,31 @@ export async function isEmailAllowlisted(email: string): Promise<boolean> {
   }
   const emails = await getAllowlistedEmails();
   return emails.has(normalized);
+}
+
+/**
+ * The person's name if they may see private reports, otherwise null. Read from
+ * the database every time, so removing access works at once.
+ */
+export async function findReportReviewer(
+  email: string,
+): Promise<{ name: string } | null> {
+  const { DashboardAccess } = await ensureDb();
+  const doc = (await DashboardAccess.findOne({
+    email: normalizeEmail(email),
+  }).lean()) as DashboardAccessDoc | null;
+  if (doc?.canReviewReports !== true && !isPermanentReportReviewer(email)) {
+    return null;
+  }
+  return { name: doc?.name ?? "" };
+}
+
+export async function setReportAccess(
+  id: string,
+  canReviewReports: boolean,
+): Promise<void> {
+  const { DashboardAccess } = await ensureDb();
+  await DashboardAccess.updateOne({ _id: id }, { $set: { canReviewReports } });
 }
 
 export async function listAccessEntries(): Promise<AccessEntry[]> {
