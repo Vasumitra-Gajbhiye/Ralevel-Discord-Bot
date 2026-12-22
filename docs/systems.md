@@ -31,6 +31,7 @@ All systems are initialized from `index.js`. There is no separate `events/` or `
 | Private reports | `systems/reports.js`, `systems/reportNotices.js`, `utils/privateReports.js`, `packages/db/src/reportCases.js` | **Report privately** + menus/buttons, 20s interval, dashboard | MongoDB |
 | Help queue | `systems/helpQueue.js`, `utils/help*.js`, `packages/db/src/helpQuestions.js` | `/helper`, **Mark solved**, buttons/forms, called by router, 60s interval | MongoDB |
 | Community answers | `systems/communityAnswers.js`, `utils/answer*.js`, `utils/publishedAnswers.js`, `utils/topicGaps.js`, `packages/db/src/communityAnswers.js` | **Reviewed answers** in the help queue, `/resource`, dashboard | MongoDB |
+| Results guide | `systems/study.js`, `utils/resultsGuide.js`, `packages/shared/src/officialLinks.js`, `resultsSubjects.js`, `cambridgeThresholds.js` | `/study results` + menus | Checked-in links |
 | Channel directory | `systems/channelDirectory.js` | `ready` + channel create/update/delete (debounced 5s) | MongoDB |
 
 ---
@@ -722,7 +723,7 @@ When Cambridge publishes a new syllabus, add it to `STUDY_SOURCES` and update `v
 
 **To update the catalogue:**
 
-1. Run `npm run check:resource-links`. It opens every link signed out and lists the broken ones. It needs internet access, but not the bot, MongoDB or Discord
+1. Run `npm run check:resource-links`. It opens every link, exam board ones included, signed out and lists the broken ones. It needs internet access, but not the bot, MongoDB or Discord
 2. Open and read new or changed pages. A page can load and still hold placeholder text. For a paper, read the PDF's cover
 3. Edit `packages/shared/src/resourceCatalogue.js`. Only `ralevel.com`, `www.cambridgeinternational.org` and `periodic-table.rsc.org` are allowed. Never reuse the ID of a removed link
 4. Update `verifiedOn`, then run `npm run verify:resources`
@@ -964,6 +965,51 @@ The address must start with exactly `https://ralevel.com/`. The dashboard opens 
 - If the whole database is down, exam restrictions can't be confirmed, so `/resource` hides every link, as before. A failure of the answers alone leaves the catalogue working.
 
 **Verification:** `npm run verify:community-answers` in `apps/bot` and `npm run verify:answers-api` in `apps/web` (both offline)
+
+---
+
+## 23. Results guide
+
+**Files:** `utils/resultsGuide.js` (lookups and messages), `systems/study.js` (menus), and in `packages/shared/src`: `officialLinks.js` (the links), `resultsSubjects.js` (qualifications, subjects and series), `cambridgeThresholds.js` (Cambridge documents and their paper combinations)
+
+**Purpose:** `/study results` shows where a board publishes its thresholds and how to read them. It holds no thresholds or marks, predicts nothing and never opens a website while answering.
+
+**Coverage** (56 links, all opened signed out and read on 2026-12-22):
+
+| Qualification | Links |
+|---|---|
+| Cambridge International AS & A Level | Index, 14 series pages (March 2022 to June 2026), and the exact documents for 9701, 9702, 9708 and 9709 from March 2024 to June 2026 |
+| Pearson Edexcel International A Level | Raw mark and UMS converter, index, June 2026 boundaries |
+| Pearson Edexcel, AQA and OCR A Level (UK) | Index and June 2026 boundaries for each |
+
+WJEC, Eduqas and CCEA are left out: no results page of theirs could be opened and checked that day.
+
+**What it says about a series**
+
+| Case | Reply |
+|---|---|
+| On the board's page when checked | The most exact link: document, then series page, then index. Always marked **Past series** |
+| Not over yet | Says so, with the index |
+| Over, and checked but not on the page (`notListed`) | "Wasn't there when I last checked, on …". Never "doesn't exist" |
+| Anything else | "I don't know whether …", with the index |
+
+**Keeping boards apart:** each publisher has one allowed host. A link must be `https`, on exactly that host, without a port or login, or it's dropped. A card only uses links of the chosen qualification's publisher.
+
+**Restrictions:** the subject is looked up in **Settings → Exam subjects** by Cambridge code, then name. Pearson and UK subjects use the entry of the matching Cambridge subject.
+
+**To enable:** set up **Exam subjects**, set the schedule date in **Settings → Study tools**, and turn on **Results guide**.
+
+**To disable:** turn off **Results guide**. **To withdraw one link:** untick it under **Study links → Results guide**. Both work within about 15 seconds, in open menus too. The card then uses the next best link. Links in cards already sent stay in the chat.
+
+**To add a series** (after results: August, January and May)
+
+1. Open the board's page signed out. Take the series, syllabus and board from the page or the document's cover, never from its address
+2. Add the link in `officialLinks.js`. For a Cambridge document, add it to `cambridgeThresholds.js` with every row of its tables. `carriedForward` holds rows with a code that isn't a paper in the component table
+3. Put the series first in `series` in `resultsSubjects.js`, and remove it from `notListed`. If it still isn't out, update its date there instead
+4. Set `verifiedOn` for what you opened. Links without their own date share `VERIFIED_ON`, so only change that after rechecking them all
+5. Run `npm run check:resource-links` (needs internet) and `npm run verify:study-results`
+
+**Verification:** `npm run verify:study-results` (offline)
 
 ---
 

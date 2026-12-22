@@ -890,7 +890,7 @@ Give Rep never reads the message text, so the `/privacy message-content` opt-out
 | **File** | `commands/study/study.js` (routes to the files below) |
 | **Discord permissions** | None |
 | **Role access** | Set per subcommand; public by default |
-| **Dependencies** | `utils/studyPolicy.js`, `utils/studyStatus.js`, `utils/studyReference.js`, `utils/studyElements.js`, `utils/studyFormulas.js`, `systems/study.js`, `systems/ruleSync.js` |
+| **Dependencies** | `utils/studyPolicy.js`, `utils/studyStatus.js`, `utils/studyReference.js`, `utils/studyElements.js`, `utils/studyFormulas.js`, `utils/resultsGuide.js`, `systems/study.js`, `systems/ruleSync.js` |
 
 | Subcommand | File | Description |
 |---|---|---|
@@ -898,8 +898,9 @@ Give Rep never reads the message text, so the `/privacy message-content` opt-out
 | `/study table` | `table.js` | Link to the interactive RSC periodic table. Private by default |
 | `/study element` | `element.js` | Look up one of the 118 elements. Private by default |
 | `/study formula` | `formula.js` | Look up a formula, its symbols, units and source. Private by default |
+| `/study results` | `results.js` | Find official grade thresholds, grade boundaries or the UMS converter. Private by default |
 
-**Off by default.** Turn on **Discussion status** and **Reference cards** under **Settings → Study tools**. Until then the commands reply that the feature isn't on. Menus belong to the member who ran the command and keep working after a bot restart.
+**Off by default.** Turn on **Discussion status**, **Reference cards** and **Results guide** under **Settings → Study tools**. Until then the commands reply that the feature isn't on. Menus belong to the member who ran the command and keep working after a bot restart.
 
 #### `/study status`
 
@@ -935,6 +936,30 @@ See [Study restrictions](systems.md#17-study-restrictions) for how the result is
 - Each card is hidden while its own subject is restricted or can't be confirmed. The other subject still works.
 
 See [Reference cards](systems.md#18-reference-cards) for sources and how to review cards.
+
+#### `/study results`
+
+- **`subject`** (required, autocomplete) — a name or code: `Physics`, `9702`, `YPH11`, `9PH0`.
+- **`qualification`** (optional) — Cambridge International AS & A Level, Pearson Edexcel International A Level, or a UK A Level from AQA, OCR or Pearson Edexcel.
+- **`series`** (optional, autocomplete) — when the exams were, e.g. `June 2026` or `mj26`.
+- **`papers`** (optional, Cambridge only) — paper codes, e.g. `11 21 31 41 51`.
+
+Anything missing or unclear opens a menu. `physics` alone asks which board, because each has its own papers and grading.
+
+| Example | Result |
+|---|---|
+| `/study results subject:9702 series:June 2026 papers:11 21 31 41 51` | Cambridge's threshold document for Physics, and which row to read |
+| The same without `papers` | The document, and a menu of the combinations in it |
+| `papers:11 22 31 41 51` | Says that isn't a combination in the document |
+| `/study results subject:9700 series:June 2023` | Cambridge's page for that series, because there is no exact document yet |
+| `/study results subject:YPH11 series:June 2026` | Pearson's raw mark and UMS converter, and the grade boundaries |
+| `series:June 2027` | Says the series isn't over |
+
+- Every card names the board, says it's a past series, explains the terms and shows when the link was checked.
+- It never predicts a grade, and never asks for marks or a result slip. Nothing is stored.
+- Hidden while the subject is restricted or can't be confirmed. A subject that isn't in **Settings → Exam subjects** can't be confirmed.
+
+See [Results guide](systems.md#23-results-guide) for the sources and how to add a series.
 
 ### `/resource`
 
