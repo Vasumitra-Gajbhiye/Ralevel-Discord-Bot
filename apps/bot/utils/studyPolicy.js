@@ -232,7 +232,8 @@ function displayReason(state, subject) {
  * every autocomplete, button, modal and delayed action, not only the command.
  *
  * @param {object} request
- * @param {string} request.feature  STUDY_FEATURES id
+ * @param {string | null} request.feature  STUDY_FEATURES id. null checks only the
+ *   restrictions, for work that must go on after its feature is turned off
  * @param {string} request.subject  subject ID, exact name or syllabus code of the content
  * @param {import("discord.js").Guild | null} request.guild
  * @param {Date} [request.now]
@@ -247,7 +248,7 @@ function displayReason(state, subject) {
  */
 async function checkStudyAccess({ feature, subject: ref, guild, now = new Date() }) {
   const subject = findStudySubject(ref);
-  const [state, reason] = isStudyFeatureEnabled(feature)
+  const [state, reason] = feature === null || isStudyFeatureEnabled(feature)
     ? await evaluateSubject(subject, guild, now)
     : [STUDY_STATES.disabled, "feature_disabled"];
   logUnavailable(subject, state, reason);
