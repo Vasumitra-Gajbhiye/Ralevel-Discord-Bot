@@ -29,6 +29,7 @@ All systems are initialized from `index.js`. There is no separate `events/` or `
 | Definitions | `systems/definitions.js`, `utils/definitions.js`, `utils/definitionActions.js` | `/define` family + buttons/modals | MongoDB |
 | Resource finder | `systems/study.js`, `utils/resourceFinder.js`, `utils/resourceSearch.js`, `utils/cambridgePapers.js` | `/resource` + menus/buttons | Checked-in catalogue, MongoDB totals |
 | Private reports | `systems/reports.js`, `systems/reportNotices.js`, `utils/privateReports.js`, `packages/db/src/reportCases.js` | **Report privately** + menus/buttons, 20s interval, dashboard | MongoDB |
+| Help queue | `systems/helpQueue.js`, `utils/help*.js`, `packages/db/src/helpQuestions.js` | `/helper`, **Mark solved**, buttons/forms, called by router, 60s interval | MongoDB |
 | Channel directory | `systems/channelDirectory.js` | `ready` + channel create/update/delete (debounced 5s) | MongoDB |
 
 ---
@@ -43,6 +44,7 @@ All systems are initialized from `index.js`. There is no separate `events/` or `
 | Cert forfeit sweeper | 5 min + 20s on startup | ≥ `certificatesForfeitHourIst` IST, not run today; `forfeitAt <= now` | `certForfeitSweeper.js` |
 | Poll deadline sweeper | Adaptive (5 min idle cap) + 10s on startup | `deadline <= now` | `utils/pollSweeper.js` |
 | Report notices | 20s | A staff channel is set; case changed in the last hour | `reportNotices.js` |
+| Help queue sweep | 60s | Always; does only what the database says is due | `utils/helpSweeps.js` |
 | Sticky `lastMessageId` flush | Debounced 5s | After sticky repost | `sticky.js` |
 | Sticky shutdown flush | `SIGINT` / `SIGTERM` | Process exit | `sticky.js` |
 
@@ -56,7 +58,7 @@ No cron library is used — all timing is `setInterval` / `setTimeout` with manu
 
 **Purpose:** Recursively loads all slash commands from `commands/` and routes `InteractionCreate` events with permission and hierarchy checks.
 
-**Discord events:** `interactionCreate` (slash commands, autocomplete and context menu commands such as **Give Rep** and **Report privately**)
+**Discord events:** `interactionCreate` (slash commands, autocomplete and context menu commands such as **Give Rep**, **Report privately** and **Mark solved**)
 
 **Internal flow:**
 
@@ -812,6 +814,81 @@ Every action needs a reason, saved with who and when. A claimed case can only be
 **To disable:** turn off **Private reporting**. New reports stop within about 15 seconds, including ones a member is in the middle of. Staff can still see and work on existing cases, and notices for them still go out. To hide the menu item too, restrict it in **Settings → Command visibility** and sync.
 
 **Verification:** `npm run verify:reports` in `apps/bot` and `npm run verify:reports-api` in `apps/web` (both offline)
+
+---
+
+## 21. Help queue
+
+**Files:** `packages/db/src/helpQuestions.js` (every change to a question, totals, deletion), `commands/helper/helper.js`, `commands/helper/mark-solved.js`, `systems/helpQueue.js` (forms, buttons, thread replies) and in `utils/`: `helpAccess.js` (who and where), `helpAsking.js` (form to posting), `helpPosting.js` (one thread, recovery), `helpActions.js` (queue and card), `helpThreads.js` (card, exam locks), `helpSweeps.js`, `helpMessages.js`
+
+**Purpose:** Questions from `/helper` get their own thread and stay in a queue until the student marks a reply as the answer or the question is closed. Silence never counts as solved.
+
+**Questions**
+
+- One [`HelpQuestion`](database.md#helpquestions--helpquestion) per confirmed preview, held by a unique index. It's saved before anything is posted, so a double click or restart can't post or ping twice.
+- What the student wrote is only in the Discord thread. The database has IDs, status and times.
+- Thread names start with the question's number (`Q12 · …`). If posting is cut off, the sweep uses it to adopt a finished thread or delete an empty one after 5 minutes.
+- The first message, the **card**, has the question, its status and the buttons. It's the only message that pings the role.
+- Every change only saves if the question is still the version that was read (`revision`). When two people act at once, the first wins and the other is told what happened.
+
+**Who can do what**
+
+| Action | Who | During a restriction |
+|---|---|---|
+| Ask | Anyone who can use `/helper` and write in the channel's threads | No |
+| Take question, Needs detail | The channel's helper role, help queue staff | No |
+| Release | The helper who took it, staff | Yes |
+| Mark solved | The student who asked | Yes |
+| Close as **No longer needed** | The student, staff | Yes |
+| Close as **Duplicate** or **Spam or off-topic** | Staff | Yes |
+| Reopen | The student, staff. Only staff if staff closed it as duplicate or spam | No |
+
+Staff are the roles under **Staff who see every subject** (admin, dcHead, hlpHead, srMods and jrMods by default). They need to see the channel too. Roles are checked on every click.
+
+**For helpers**
+
+1. Run `/helper` in a help queue channel to open the queue: your subjects, oldest first. The filter has each subject and **Unclaimed for over 2 hours** (⏰).
+2. Open a thread, or pick a question in the menu, and press **Take question**. Reply within 20 minutes, or it goes back in the queue. Your first reply ends that limit.
+3. **Needs detail** asks the student for more and pings only them. Your time starts again when they answer.
+4. Can't help after all? Press **Release**. Anyone may reply without taking a question.
+
+**For students**
+
+1. Run `/helper`, check the preview and post it.
+2. When a reply helps, open its menu and choose **Apps → Mark solved**.
+3. Still stuck? Press **Reopen** on the card. Solved it yourself? Press **Close**.
+
+**Exam restrictions**
+
+- Exam locks don't reach threads, so the sweep locks the threads of **open questions** within about a minute of a subject becoming restricted, and unlocks them when it's confirmed unrestricted. This goes on when the queue is off.
+- Threads stay locked while the status can't be confirmed, for example when **Schedule is complete up to** has passed. A moderator can unlock one by hand then. During a restriction the bot locks it again.
+- A thread a moderator locked first is left alone.
+- **Not covered:** threads of solved or closed questions, and every other thread in the channel.
+
+**Totals** (dashboard **Operations → Helpers**)
+
+- [`HelpStat`](database.md#helpstats--helpstat) counts questions, invalid ones, first replies and the wait for them, no reply after 24 hours, solved questions and role pings, by subject and the month of asking.
+- A **reply** is the first message in the thread from anyone but the student, bots and webhooks. The bot doesn't read messages, so "same here" counts too. Treat it as an upper limit for useful replies. **Solved** is the student's own choice.
+- A question counts as solved once, even if it's reopened and solved again.
+
+**Retention and deletion**
+
+- A record is deleted by MongoDB 30 days after its question is solved or closed (`HELP_RETENTION_DAYS`). Open questions are kept. The thread stays in Discord, and its buttons then say the question isn't tracked.
+- `/privacy delete-my-data` deletes the records of questions the member asked, and takes their ID off questions they took or closed. If a thread is locked for an exam, its record is kept without the member until it's unlocked. Totals and Discord messages stay.
+
+**To enable:**
+
+1. In **Settings → Exam subjects**, make sure the channel is listed under its subject
+2. Run `/sethelper` in the channel. The bot must be able to ping the role: let anyone mention it, or give the bot **Mention Everyone**
+3. Give the bot **Create Public Threads**, **Send Messages in Threads** and **Manage Threads** in the channel
+4. In **Settings → Study tools**, add the channel under **Help queue**, check the staff roles and turn on **Help queue**
+5. In **Settings → Command visibility**, press **Sync to Discord** if **Mark solved** doesn't show under **Apps** yet
+
+If something is missing, `/helper` tells students the channel isn't set up, and the bot logs `[help] No questions in channel …` with the reason.
+
+**To disable:** turn off **Help queue**, or remove one channel. `/helper` goes back to the old ping within about 15 seconds. With the queue off, open questions can still be released, solved and closed, but not taken or reopened.
+
+**Verification:** `npm run verify:helper`, `verify:help-asking` and `verify:help-queue` in `apps/bot` (all offline)
 
 ---
 

@@ -40,7 +40,7 @@ r-alevel bot code/
 ├── Dockerfile
 ├── .env.example
 │
-├── commands/                # 99 slash commands + 2 context menus in 17 category folders
+├── commands/                # 99 slash commands + 3 context menus in 17 category folders
 │   ├── applications/
 │   ├── certificates/
 │   ├── confessions/
@@ -201,6 +201,7 @@ Separate modules each register `interactionCreate` and self-filter:
 | `systems/polls.js` | Poll vote and results buttons |
 | `systems/study.js` | `/study` and `/resource` menus, and the `/resource` feedback buttons |
 | `systems/reports.js` | **Report privately** menu and buttons |
+| `systems/helpQueue.js` | `/helper` form, preview, question card and queue |
 
 There is no central interaction router (unlike messages).
 
@@ -282,6 +283,7 @@ No cron library. All scheduling uses `setInterval` / `setTimeout` with IST timez
 | QOTD reminder | 5 min + 10s startup | ≥ 6:00 AM IST, not sent today; skips MongoDB before cutoff | `qotd.js` |
 | Poll sweeper | Adaptive (5 min idle cap) + 10s startup | `deadline <= now` | `utils/pollSweeper.js` |
 | Report notices | 20s | Staff channel set; new, reopened or escalated case | `reportNotices.js` |
+| Help queue sweep | 60s | Unfinished postings, lapsed claims, 24-hour check, exam locks | `utils/helpSweeps.js` |
 | Sticky flush | Debounced 5s | After sticky repost | `sticky.js` |
 
 ---

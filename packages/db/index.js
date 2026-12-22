@@ -34,6 +34,8 @@ const Definition = require("./src/models/definition");
 const DefinitionRequest = require("./src/models/definitionRequest");
 const ResourceStat = require("./src/models/resourceStat");
 const ReportCase = require("./src/models/reportCase");
+const HelpQuestion = require("./src/models/helpQuestion");
+const HelpStat = require("./src/models/helpStat");
 const GuildConfig = require("./src/models/guildConfig");
 const DashboardAccess = require("./src/models/dashboardAccess");
 const ExamSession = require("./src/models/examSession");
@@ -81,6 +83,7 @@ const {
 } = require("./src/studyConfig");
 const reportConfig = require("./src/reportConfig");
 const reportCases = require("./src/reportCases");
+const helpQuestions = require("./src/helpQuestions");
 const {
   MERGED_SUBCOMMAND_KEYS,
   migrateGuildConfigDocument,
@@ -135,6 +138,8 @@ module.exports = {
   DefinitionRequest,
   ResourceStat,
   ReportCase,
+  HelpQuestion,
+  HelpStat,
   GuildConfig,
   DashboardAccess,
   ExamSession,
@@ -172,6 +177,7 @@ module.exports = {
   normalizeStudyConfig,
   ...reportConfig,
   ...reportCases,
+  ...helpQuestions,
   DEFAULT_QOTD_REMINDER_TEMPLATE,
   DEFAULT_MODMAIL_CATEGORIES,
   MERGED_SUBCOMMAND_KEYS,

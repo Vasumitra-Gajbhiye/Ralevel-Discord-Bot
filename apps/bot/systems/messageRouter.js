@@ -58,6 +58,7 @@ module.exports = function messageRouter(client, handlers) {
     handleModmailStaffReply,
     handleModDmUserMessage,
     handleModDmStaffReply,
+    handleHelpReply,
   } = handlers;
 
   client.on(Events.MessageCreate, async (message) => {
@@ -102,6 +103,8 @@ module.exports = function messageRouter(client, handlers) {
     ) {
       tasks.push(handleReputation(message));
     }
+
+    if (handleHelpReply) tasks.push(handleHelpReply(message));
 
     await Promise.all(tasks);
   });

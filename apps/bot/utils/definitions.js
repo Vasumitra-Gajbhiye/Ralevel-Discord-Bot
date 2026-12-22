@@ -749,5 +749,7 @@ module.exports = {
   buildReviewEditModal,
   buildRejectModal,
   readContentFromModal,
+  cleanLine,
+  cleanParagraph,
   truncate,
 };

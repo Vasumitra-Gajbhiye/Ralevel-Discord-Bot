@@ -4,7 +4,7 @@ const {
   DEFAULT_MOD_POINTS,
   DEFAULT_QOTD_REMINDER_TEMPLATE,
 } = require("../defaultGuildConfig");
-const { STUDY_FEATURES } = require("../studyConfig");
+const { DEFAULT_HELP_STAFF_ROLE_KEYS, STUDY_FEATURES } = require("../studyConfig");
 
 const RoleEntrySchema = new mongoose.Schema(
   {
@@ -283,6 +283,9 @@ const GuildConfigSchema = new mongoose.Schema(
       withdrawnResources: { type: [String], default: [] },
       // Staff channel for new and escalated private reports; empty = no messages
       reportChannelId: { type: String, default: "" },
+      // Channels where /helper uses the help queue; elsewhere it works as before
+      helpChannelIds: { type: [String], default: [] },
+      helpStaffRoleKeys: { type: [String], default: DEFAULT_HELP_STAFF_ROLE_KEYS },
     },
     qotd: {
       reminderTemplate: {

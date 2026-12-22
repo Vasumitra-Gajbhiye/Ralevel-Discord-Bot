@@ -1,7 +1,8 @@
 /**
  * Study tools settings (GuildConfig.study): one switch per feature group, the
  * date the exam schedule is confirmed up to, the approved formula cards, the
- * withdrawn /resource links and the staff channel for private reports.
+ * withdrawn /resource links, the staff channel for private reports, and the
+ * channels and staff roles of the help queue.
  * Shared by the bot, the models and the dashboard, so keep this file free of
  * Mongoose.
  *
@@ -49,8 +50,9 @@ const STUDY_FEATURES = [
   {
     id: "helpQueue",
     label: "Help queue",
-    description: "Structured helper requests, claims and solved replies.",
-    available: false,
+    description:
+      "/helper previews a question, posts it in its own thread and keeps it in a queue until it's solved. Only in the channels chosen below.",
+    available: true,
   },
   {
     id: "answers",
@@ -89,6 +91,10 @@ const MAX_CARD_APPROVALS = 500;
 const RESOURCE_ID_RE = /^[a-z0-9-]{1,60}$/;
 const MAX_WITHDRAWN = 500;
 const CHANNEL_ID_RE = /^\d{17,20}$/;
+const MAX_HELP_CHANNELS = 50;
+const ROLE_KEY_RE = /^[\w-]{1,60}$/;
+// Who sees every subject's questions and can close them, besides each subject's helpers.
+const DEFAULT_HELP_STAFF_ROLE_KEYS = ["admin", "dcHead", "hlpHead", "srMods", "jrMods"];
 
 function buildDefaultStudy() {
   return {
@@ -97,6 +103,8 @@ function buildDefaultStudy() {
     approvedCards: [],
     withdrawnResources: [],
     reportChannelId: "",
+    helpChannelIds: [],
+    helpStaffRoleKeys: [...DEFAULT_HELP_STAFF_ROLE_KEYS],
   };
 }
 
@@ -161,6 +169,23 @@ function normalizeStudyConfig(raw, { now = new Date() } = {}) {
     errors.push("The report channel must be a Discord channel ID.");
   }
 
+  const helpChannelIds = [...new Set(Array.isArray(input.helpChannelIds) ? input.helpChannelIds : [])];
+  if (!helpChannelIds.every((id) => typeof id === "string" && CHANNEL_ID_RE.test(id))) {
+    errors.push("The help queue channels must be Discord channel IDs.");
+  } else if (helpChannelIds.length > MAX_HELP_CHANNELS) {
+    errors.push(`At most ${MAX_HELP_CHANNELS} channels can use the help queue.`);
+  }
+
+  // Missing means "not set yet", an empty list means nobody.
+  const helpStaffRoleKeys = [
+    ...new Set(
+      Array.isArray(input.helpStaffRoleKeys) ? input.helpStaffRoleKeys : DEFAULT_HELP_STAFF_ROLE_KEYS,
+    ),
+  ];
+  if (!helpStaffRoleKeys.every((key) => typeof key === "string" && ROLE_KEY_RE.test(key))) {
+    errors.push("The help queue staff roles aren't valid. Reload the page and try again.");
+  }
+
   if (errors.length) return { ok: false, errors };
   return {
     ok: true,
@@ -172,12 +197,15 @@ function normalizeStudyConfig(raw, { now = new Date() } = {}) {
       approvedCards,
       withdrawnResources,
       reportChannelId,
+      helpChannelIds,
+      helpStaffRoleKeys,
     },
   };
 }
 
 module.exports = {
   STUDY_FEATURES,
+  DEFAULT_HELP_STAFF_ROLE_KEYS,
   buildDefaultStudy,
   isStudyFeatureEnabled,
   isScheduleConfirmed,

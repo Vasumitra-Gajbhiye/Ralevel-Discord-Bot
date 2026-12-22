@@ -111,6 +111,11 @@ function createTracker() {
         return { modifiedCount: 2 };
       },
     },
+    // A store function, checked in verify-help-queue.js
+    deleteHelpData: async (userId) => {
+      record("deleteHelpData");
+      assert(userId === "leaver", "only the member's own help data");
+    },
     UserPrivacy: {
       find: () =>
         query("UserPrivacy.find", () =>
@@ -433,6 +438,7 @@ async function testDeleteTouchesOnlyEngagementData() {
     "Poll.updateMany",
     "XpFlushGrant.deleteMany",
     "ReportCase.updateMany",
+    "deleteHelpData",
     "UserPrivacy.updateOne",
   ];
   const touched = [...new Set(tracker.touched)].sort();

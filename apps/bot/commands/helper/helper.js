@@ -10,8 +10,19 @@ const {
 } = require("discord.js");
 
 const { getGuildConfig } = require("../../utils/guildConfigStore");
+const { getHelpChannelIds, getHomeChannelId, isHelpChannel } = require("../../utils/helpAccess");
+const { showQueue } = require("../../utils/helpActions");
+const { startQuestion } = require("../../utils/helpAsking");
+
+/** discord.js gives every collector failure the same code and names the reason in the text. */
+const isTimeout = (err) =>
+  err?.code === "InteractionCollectorError" && err.message.endsWith("reason: time");
+
+const usesHelpQueue = (interaction) => isHelpChannel(getHomeChannelId(interaction.channel));
 
 module.exports = {
+  // Previews are private whatever the dashboard says, see systems/commands.js.
+  alwaysPrivate: usesHelpQueue,
   data: new SlashCommandBuilder()
     .setName("helper")
     .setDescription(
@@ -19,6 +30,17 @@ module.exports = {
     ),
 
   async execute(interaction) {
+    if (usesHelpQueue(interaction)) {
+      const { guild, member } = interaction;
+      // Helpers get the queue, which has a button to ask. Students get the form.
+      if ((await getHelpChannelIds(member, guild)).length) {
+        await interaction.deferReply({ ephemeral: true });
+        return interaction.editReply(await showQueue(interaction));
+      }
+      return startQuestion(interaction, getHomeChannelId(interaction.channel));
+    }
+
+    // Everywhere else: ping the helper role after a short wait.
     const channelId = interaction.channel.id;
 
     // Fetch helper role assigned to this channel
@@ -59,26 +81,28 @@ module.exports = {
       components: [row],
     });
 
+    let button;
     try {
-      const button = await msg.awaitMessageComponent({
+      button = await msg.awaitMessageComponent({
         filter: (i) => i.user.id === interaction.user.id,
         time: pingDelayMs,
       });
-
-      if (button.customId === "cancel_request") {
-        await button.update({
-          content: "✅ Helper request cancelled.",
-          embeds: [],
-          components: [],
-        });
-      }
-    } catch {
+    } catch (err) {
+      // Only running out of time means help is still wanted. Anything else, such
+      // as a deleted message, must not ping the role.
+      if (!isTimeout(err)) throw err;
       await interaction.channel.send({
         content: `📩 <@&${helperRoleId}> — help requested by <@${interaction.user.id}>`,
       });
 
       // Clean chat
-      await interaction.deleteReply();
+      return interaction.deleteReply();
     }
+
+    await button.update({
+      content: "✅ Helper request cancelled.",
+      embeds: [],
+      components: [],
+    });
   },
 };
