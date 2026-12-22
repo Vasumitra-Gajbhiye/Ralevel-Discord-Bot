@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "verify:reports-api": "node scripts/verify-reports-api.js",
-    "verify:answers-api": "node scripts/verify-answers-api.js"
+    "verify:answers-api": "node scripts/verify-answers-api.js",
+    "verify:config-api": "node scripts/verify-config-api.js"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.5.21",
