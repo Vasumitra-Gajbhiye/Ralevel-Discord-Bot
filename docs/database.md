@@ -88,11 +88,13 @@ Idempotent ledger of each XP flush batch per user.
 | `xp` | Number | XP granted in this flush |
 | `dateIst` | String | IST date `YYYY-MM-DD` (audit) |
 | `applied` | Boolean | Whether User apply completed |
-| `createdAt` | Date | Auto timestamp |
+| `createdAt` | Date | Auto timestamp; TTL index deletes the document after 90 days (`XP_GRANT_RETENTION_DAYS`) |
 
-**Indexes:** unique `{ guildId: 1, flushId: 1, userId: 1 }`
+**Indexes:** unique `{ guildId: 1, flushId: 1, userId: 1 }`, `{ createdAt: 1 }` TTL. Built when the bot or dashboard first connects.
 
 **Written by:** `utils/xpFlush.js`
+
+**Deleted by:** TTL after 90 days; `/privacy delete-my-data`
 
 ---
 

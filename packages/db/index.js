@@ -118,6 +118,7 @@ module.exports = {
   REP_GRANT_TTL_SEC: RepGrant.REP_GRANT_TTL_SEC,
   XpBan,
   XpFlushGrant,
+  XP_GRANT_RETENTION_DAYS: XpFlushGrant.XP_GRANT_RETENTION_DAYS,
   Sticky,
   StickyLog,
   Poll,
