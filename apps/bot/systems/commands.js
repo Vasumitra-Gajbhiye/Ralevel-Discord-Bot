@@ -248,7 +248,8 @@ module.exports = (client) => {
         deployedName === canonicalName
           ? `/${deployedName}`
           : `/${deployedName} (${canonicalName})`;
-      console.error(`[ERROR] Command ${label} failed:`, error);
+      // Not the whole error: Discord's include the message that was sent.
+      console.error(`[ERROR] Command ${label} failed:`, error?.stack ?? error);
 
       const errorMessage =
         "❌ There was an error while executing this command!";
