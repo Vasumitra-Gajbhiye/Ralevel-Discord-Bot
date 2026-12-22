@@ -11,7 +11,7 @@ Commands are loaded at runtime from `commands/` and registered to Discord via `s
 Three layers apply before a command executes:
 
 1. **Discord `setDefaultMemberPermissions`** — hides commands from users lacking Discord permission bits (e.g. `BanMembers`). Configurable per command in the dashboard under **Settings → Command visibility**; apply changes with **Sync to Discord**.
-2. **Custom role gate** (`GuildConfig.commandPermissions`) — user must have at least one listed role ID. Edited under **Settings → Commands**. Commands **not listed** are public (any member can use). [`/sticky`](#sticky), [`/xp-admin`](#xp-admin), [`/rep-admin`](#rep-admin), [`/definition`](#definition) and [`/study`](#study-1) have a role gate and ephemeral setting **per subcommand** (keys like `sticky add`); their Discord permission bits apply to the whole command.
+2. **Custom role gate** (`GuildConfig.commandPermissions`) — user must have at least one listed role ID. Edited under **Settings → Commands**. Commands **not listed**, or saved with no roles, are public (any member can use). If a command lists roles but none of them has a role ID in **Settings → Roles**, nobody can use it, and the bot logs `[commands] "<command>" is blocked for everyone`. [`/sticky`](#sticky), [`/xp-admin`](#xp-admin), [`/rep-admin`](#rep-admin), [`/definition`](#definition) and [`/study`](#study-1) have a role gate and ephemeral setting **per subcommand** (keys like `sticky add`); their Discord permission bits apply to the whole command.
 3. **Role hierarchy** (`systems/commands.js`) — moderation commands cannot target users with equal or higher roles.
 
 ### Role group abbreviations

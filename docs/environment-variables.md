@@ -189,7 +189,7 @@ Used in: `apps/web` middleware, API routes, and Clerk components. Allowlisted em
 
 ## Staff and permission roles
 
-These map to role groups in `permissions.config.js`. If a role ID is missing/undefined, users with that role cannot pass permission checks for affected commands.
+These map to role groups in `permissions.config.js`. If a role ID is missing/undefined, users with that role cannot pass permission checks for affected commands. A command whose roles are **all** unset is blocked for everyone, admins included.
 
 | Variable                                | Role group                   | Used for                                          |
 | --------------------------------------- | ---------------------------- | ------------------------------------------------- |
