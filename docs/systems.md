@@ -30,6 +30,7 @@ All systems are initialized from `index.js`. There is no separate `events/` or `
 | Resource finder | `systems/study.js`, `utils/resourceFinder.js`, `utils/resourceSearch.js`, `packages/shared/src/cambridgePapers.js` | `/resource` + menus/buttons | Checked-in catalogue, MongoDB totals |
 | Private reports | `systems/reports.js`, `systems/reportNotices.js`, `utils/privateReports.js`, `packages/db/src/reportCases.js` | **Report privately** + menus/buttons, 20s interval, dashboard | MongoDB |
 | Help queue | `systems/helpQueue.js`, `utils/help*.js`, `packages/db/src/helpQuestions.js` | `/helper`, **Mark solved**, buttons/forms, called by router, 60s interval | MongoDB |
+| Community answers | `systems/communityAnswers.js`, `utils/answer*.js`, `utils/publishedAnswers.js`, `utils/topicGaps.js`, `packages/db/src/communityAnswers.js` | **Reviewed answers** in the help queue, `/resource`, dashboard | MongoDB |
 | Channel directory | `systems/channelDirectory.js` | `ready` + channel create/update/delete (debounced 5s) | MongoDB |
 
 ---
@@ -710,6 +711,8 @@ When Cambridge publishes a new syllabus, add it to `STUDY_SOURCES` and update `v
 
 **Papers and mark schemes:** the 14 pairs are June 2024 documents on Cambridge's public site. Each cover was read to confirm the syllabus, component, series and year. A pair is only shown when all of those agree. Everything else falls back to **Browse archive**. The bot never builds a paper URL from a pattern, and refuses a series that isn't over.
 
+**Community answers:** published ones come from MongoDB and are searched together with the catalogue. A topic's own page always comes first. If they can't be read, only the catalogue is used. See [Community answers](#22-community-answers).
+
 **Known gaps:**
 
 - ralevel.com's per-topic practice pages are placeholders (one Kinematics set asks about waves), so topic practice isn't linked. Chemistry and Economics have no flashcard decks yet.
@@ -889,6 +892,78 @@ If something is missing, `/helper` tells students the channel isn't set up, and 
 **To disable:** turn off **Help queue**, or remove one channel. `/helper` goes back to the old ping within about 15 seconds. With the queue off, open questions can still be released, solved and closed, but not taken or reopened.
 
 **Verification:** `npm run verify:helper`, `verify:help-asking` and `verify:help-queue` in `apps/bot` (all offline)
+
+---
+
+## 22. Community answers
+
+**Files:** `packages/db/src/answerConfig.js` (statuses, limits, addresses, who may do what), `packages/db/src/communityAnswers.js` (every change to an answer), `packages/shared/src/studyTopics.js` (approved topics), `systems/communityAnswers.js` and in `utils/`: `answerActions.js` and `answerMessages.js` (suggesting), `publishedAnswers.js` (what `/resource` may show), `topicGaps.js` (totals). Dashboard: `ops/answers` and `api/answers`
+
+**Purpose:** A helper explains something students often ask, someone else checks it, the website owner publishes it on ralevel.com, and `/resource` links to it. Nothing is generated, imported or posted automatically.
+
+**An answer's path**
+
+| Status | Where | Next step |
+|---|---|---|
+| Waiting for review | Dashboard, **To review** | Someone who wrote none of it approves, rejects or requests changes |
+| Changes requested | **Needs an update** | The helper sends a new version from **Your suggestions**, or a reviewer edits it |
+| Waiting to be published | **Waiting to be published** | The website owner publishes it, then a reviewer confirms the page |
+| Published | **Published**, and in `/resource` | Until it's edited, withdrawn or its review date passes |
+| Rejected, Withdrawn | **Closed** | Deleted after 90 days. A withdrawn one can be edited to start a new review |
+
+**Rules**
+
+- **Independent review:** the helper who suggested an answer and anyone who edited it since the last approval can't approve it. This is checked in the database code on every request, whatever the page shows. Reviewers need their Discord ID in **Settings → Access** to approve or edit, because that shows whether a suggestion is their own. Someone else has to set it.
+- **Every change needs a new review**, including a new review date. The answer leaves `/resource` at once, and its page has to be confirmed again after the approval.
+- A solved question is only where the idea came from. It never counts as a check.
+- Every action needs a reason and records who and when. If two reviewers act at once, the first counts and the other sees the new version.
+- **Where it can come from:** a solved question of the helper's own subjects, or a public Reddit post they paste. The bot never reads the thread or opens the post, and the form always starts empty. Only the subreddit and post ID are kept.
+- The form is refused for restricted subjects, papers of a series that isn't over, Discord mentions and links, Reddit links and email addresses. These checks run again when it's sent. **They can't recognise copied text or names, so the reviewer has to.**
+- Each helper can have five suggestions waiting.
+
+**Who can do what**
+
+| Action | Who |
+|---|---|
+| Suggest, change an own suggestion | The helper role of a Chemistry, Physics or Economics channel, or help queue staff. After the first approval only reviewers can change it |
+| Request changes, reject | **Answers** tick in Settings → Access, didn't write any of it |
+| Approve | The same, and has a Discord ID there |
+| Edit | **Answers** tick and a Discord ID |
+| Confirm the page, withdraw | **Answers** tick |
+
+Only someone with the **Answers** tick can give it. The permanent admins always have it.
+
+**Publishing**
+
+1. Open **Waiting to be published**, then **Copy for the website**. It's Markdown, without names, Discord or Reddit links.
+2. Publish it on ralevel.com.
+3. Press **Confirm it's live**, paste the page's address and tick that its text matches.
+
+The address must start with exactly `https://ralevel.com/`. The dashboard opens it once: it has to answer with a web page, and any redirect is refused. The text isn't compared automatically, and later changes to the page aren't noticed.
+
+**In `/resource`**, an answer appears only while all of these hold: the switch is on, it's published, its review date hasn't passed, it wasn't withdrawn, its address is valid and its subject isn't restricted. Answers are read at most every 10 seconds, so a change counts within the usual 15. Old menus, suggestions and buttons check again. Pressing a button on a card with an answer that's gone removes the card's links. A card nobody touches keeps its link in the chat, as everywhere in Discord.
+
+**To correct or withdraw an answer:** open **Published** and press **Edit** or **Withdraw**. Withdrawing doesn't change the website, so take the page down there too.
+
+**Totals:** **What students couldn't find** counts searches without a match, **Still stuck** and help questions by approved topic ID and month ([`TopicGap`](database.md#topicgaps--topicgap)). The words are only used in memory to pick the topic. Anything that doesn't clearly name one is **Other**. Topic numbers are Cambridge's own and are the same in both editions of each syllabus.
+
+**Privacy:** nobody is credited, on the website, in `/resource` or in the copy. Reviewers don't see who suggested an answer. Staff names and emails stay in the history. `/privacy delete-my-data` deletes the member's suggestions that were never approved and removes their ID from the others. Approved text stays.
+
+**To enable:**
+
+1. Set up and turn on the [Resource finder](#19-resource-finder) and the [Help queue](#21-help-queue)
+2. In **Settings → Access**, tick **Answers** for at least two people, and have them add each other's Discord ID
+3. In **Settings → Study tools**, turn on **Community answers** and save
+
+**To disable:** turn off **Community answers**. Within about 15 seconds the answers leave `/resource`, helpers can't suggest and nothing is counted. Reviewers can still work through the dashboard.
+
+**Known limits**
+
+- Separate people are told apart by dashboard account and Discord ID. Someone with a second dashboard account could approve their own answer, so give the tick only to people you know.
+- Dashboard edits aren't checked for exam restrictions. `/resource` hides restricted subjects anyway.
+- If the whole database is down, exam restrictions can't be confirmed, so `/resource` hides every link, as before. A failure of the answers alone leaves the catalogue working.
+
+**Verification:** `npm run verify:community-answers` in `apps/bot` and `npm run verify:answers-api` in `apps/web` (both offline)
 
 ---
 

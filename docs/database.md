@@ -48,7 +48,7 @@ New IDs are generated via `utils/getNextSequenceId.js`, `utils/getNextPollId.js`
 
 ---
 
-## Collections (34 models)
+## Collections (36 models)
 
 ### `users` — User
 
@@ -712,6 +712,58 @@ Monthly help queue totals. Holds no question or member IDs, so `/privacy` has no
 
 ---
 
+### `communityanswers` — CommunityAnswer
+
+**Model:** `models/communityAnswer.js`
+
+One answer suggested by a helper, with its review history. Every word was written for the entry: nothing comes from a thread, ticket or Reddit post. See [Community answers](systems.md#22-community-answers).
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `answerNo` | Number | Short ID, shown as `A12`; from the `communityAnswerNo` counter |
+| `guildId` | String | Discord server |
+| `previewId` | String | The private preview it was sent from |
+| `title` / `explanation` / `misconception` / `source` | String | The text, up to 90, 1500, 500 and 300 characters |
+| `topicId` / `years` | String | Approved topic (`9702-2`) and the syllabus's exam years (`2025–2027`) |
+| `reviewBy` | String | `YYYY-MM-DD` (UTC), the last day it is shown. At most 12 months ahead |
+| `origin` / `redditUrl` | String | `question` or `reddit`. A help question isn't named. A Reddit link is kept without the post's title |
+| `nominatorId` | String | The helper's Discord ID. Reviewers never see it. Empty once they deleted their data |
+| `editorIds` | [String] | Dashboard users who changed the text since it was last approved. They can't approve it |
+| `everApproved` | Boolean | Someone else has approved a version |
+| `status` | String | `review`, `changes`, `approved`, `published`, `rejected` or `withdrawn` |
+| `url` / `publishedAt` | String / Date | The page on ralevel.com and when it was last confirmed |
+| `history` | [Object] | What happened, who did it on the dashboard, why and when |
+| `expiresAt` | Date | 90 days after it was rejected or withdrawn; otherwise `null` |
+| `revision` | Number | Goes up with each change; a save for an older one is refused |
+
+**Indexes:** `{ answerNo: 1 }` unique, `{ previewId: 1 }` unique, `{ guildId: 1, status: 1, updatedAt: 1 }`, `{ nominatorId: 1, updatedAt: -1 }`, `{ expiresAt: 1 }` TTL. Built when the bot or dashboard first connects.
+
+**Written by:** `packages/db/src/communityAnswers.js` only
+
+**Deleted by:** TTL 90 days after it was rejected or withdrawn; `/privacy delete-my-data` if it was never approved
+
+---
+
+### `topicgaps` — TopicGap
+
+**Model:** `models/topicGap.js`
+
+Monthly totals of what students couldn't find. Holds no member IDs, searches, questions or links, so `/privacy` has nothing to delete here.
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `guildId` / `month` | String | Server and UTC month |
+| `topicId` | String | Approved topic, or `other` |
+| `searches` | Number | `/resource` searches without an exact match |
+| `stillStuck` | Number | **Still stuck** pressed on a `/resource` card |
+| `questions` | Number | Questions posted through the help queue |
+
+**Indexes:** `{ guildId: 1, month: -1, topicId: 1 }` (unique)
+
+**Written by:** `utils/topicGaps.js`, only while Community answers is on. **Read by:** dashboard **Operations → Community answers**. A failed count is logged and skipped.
+
+---
+
 ### `dashboardaccesses` — DashboardAccess
 
 **Model:** `models/dashboardAccess.js`
@@ -723,7 +775,11 @@ People who can use the dashboard, managed in **Settings → Access**.
 | `email` | String | Sign-in email, lowercase (unique) |
 | `name` | String | Label, also shown on report cases they handle |
 | `canReviewReports` | Boolean | May see private reports (default `false`; older entries without it count as `false`) |
+| `canReviewAnswers` | Boolean | May review community answers (default `false`, also for older entries) |
+| `discordUserId` | String | Set by another answer reviewer, so nobody approves their own suggestion. Empty by default |
 | `createdAt` / `updatedAt` | Date | Auto timestamps |
+
+**Indexes:** `{ email: 1 }` unique, `{ discordUserId: 1 }` unique for entries that have one. The second is built when the dashboard or bot next connects; older entries are not affected.
 
 ---
 

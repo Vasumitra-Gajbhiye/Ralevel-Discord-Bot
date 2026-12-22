@@ -327,7 +327,7 @@ Example, as a student in #physics:
 - A channel with several subjects asks which one first.
 - Everything is checked again before posting: the switch, role gate, channel access, helper role and exam restrictions. A reference to an unreleased paper or a restricted subject is refused.
 - Each student can have three open questions.
-- **Helpers and help queue staff** get the queue instead, with **Ask a question** on it.
+- **Helpers and help queue staff** get the queue instead, with **Ask a question** on it. With [Community answers](systems.md#22-community-answers) on, it also has **Reviewed answers**, to suggest an explanation for `/resource`.
 - **Still stuck** on a `/resource` card opens the same form, empty. Nothing from the search is carried over.
 
 ### Mark solved (message context menu)
@@ -959,6 +959,7 @@ See [Reference cards](systems.md#18-reference-cards) for sources and how to revi
 | `/resource query:P1` | Asks which course, then which paper |
 | `/resource query:9702/21 mj24 ms` | The mark scheme for component 21, May/June 2024, with the matching question paper |
 | `/resource query:9702/21 mj22 ms` | Says there is no checked link, then offers **Browse archive** |
+| `/resource query:9702 kinematics` | The topic page, with a [reviewed community answer](systems.md#22-community-answers) on the topic next to it if one is published |
 | `/resource query:9708 paper 2` | Asks for the variant, series and year, and lists the papers that fit |
 
 - Paper requests can also be written `9702_s22_qp_21`, `9702/42/O/N/23` or `march 2024 9702/12`. The reply repeats how the request was read.
@@ -1069,9 +1070,9 @@ Task commands are channel-scoped — they only work in `GRAPHIC_CHANNEL`, `DEV_C
 | **Role access** | Public |
 | **Dependencies** | `UserPrivacy` model, `utils/contentOptOut.js`, `utils/deleteUserData.js`; links to `https://ralevel.com/legal/ralevel-bot/privacy-policy` |
 
-- **`status`** — shows the opt-out setting and what the bot stores about the member: XP and message count (including pending XP in Redis), reputation, rep-grant records, poll votes their privacy preferences and what is kept about help questions. It explains how private reports are stored in the same words for everyone, and never says whether this member has sent one, because `/privacy` replies can be made public in the dashboard.
+- **`status`** — shows the opt-out setting and what the bot stores about the member: XP and message count (including pending XP in Redis), reputation, rep-grant records, poll votes, their privacy preferences and what is kept about help questions and suggested answers. It explains how private reports are stored in the same words for everyone, and never says whether this member has sent one, because `/privacy` replies can be made public in the dashboard.
 - **`message-content`** — `off` opts the member out: the bot stops reading the member's message text for reputation thank-you detection and sticky line counting (see [Systems](systems.md#4-reputation-system)). It does not apply to modmail / moderator DM relays (the member or staff is explicitly sending that message through the bot) or moderation tools such as `/purge` filters. XP counting never reads message text. `on` turns reading back on.
-- **`delete-my-data`** — Confirm / Cancel buttons scoped to the member, expiring after 60 seconds. On confirm, deletes the member's `User` document (XP, message count), `Reputation` document, `RepGrant` records they gave or received, `PollVote` documents (and legacy votes embedded on `Poll`), `XpFlushGrant` ledger rows, records of help questions they asked (and their ID on ones they helped with), their ID in every private report (`ReportCase`) and pending XP in Redis (`HDEL` from `xp:pending:<guildId>`, `xp:boosters:<guildId>` and any orphaned `xp:draining*` hashes). Removes rank and reputation tier roles when those features are on. Keeps the `UserPrivacy` preference. The report cases themselves stay, with the same count. Does **not** delete moderation records (including reports about the member's own messages), modmail tickets, confessions, certificates, XP bans or rep bans. Members are pointed to modmail for those.
+- **`delete-my-data`** — Confirm / Cancel buttons scoped to the member, expiring after 60 seconds. On confirm, deletes the member's `User` document (XP, message count), `Reputation` document, `RepGrant` records they gave or received, `PollVote` documents (and legacy votes embedded on `Poll`), `XpFlushGrant` ledger rows, records of help questions they asked (and their ID on ones they helped with), answers they suggested that were never approved (and their ID on approved ones, whose text stays), their ID in every private report (`ReportCase`) and pending XP in Redis (`HDEL` from `xp:pending:<guildId>`, `xp:boosters:<guildId>` and any orphaned `xp:draining*` hashes). Removes rank and reputation tier roles when those features are on. Keeps the `UserPrivacy` preference. The report cases themselves stay, with the same count. Does **not** delete moderation records (including reports about the member's own messages), modmail tickets, confessions, certificates, XP bans or rep bans. Members are pointed to modmail for those.
   - Once per 24 hours per member (`UserPrivacy.dataDeletedAt`)
   - Takes the XP flush lock while deleting. If a flush is running, nothing is deleted and the member is asked to retry in a minute
   - Logs one line to the console: user ID and counts of what was deleted, no content. It doesn't mention reports, since that would show who had sent one. It deliberately skips `logModAction`, which would write a `ModLog` entry into the member's moderation history
