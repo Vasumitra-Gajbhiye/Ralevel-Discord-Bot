@@ -292,6 +292,7 @@ const DEFAULT_COMMAND_DISCORD_PERMISSIONS = {
   xp: "ManageMessages",
   "my-xp": "",
   privacy: "",
+  study: "",
   "Give Rep": "",
 };
 
@@ -395,6 +396,7 @@ const DEFAULT_COMMAND_PERMISSIONS = {
   xp: ["admin", "dcHead", "srMods", "jrMods", "trialMods"],
   "my-xp": [],
   privacy: [],
+  "study status": [],
   "Give Rep": [],
 };
 
@@ -487,6 +489,7 @@ const DEFAULT_COMMAND_EPHEMERAL = {
   "sticky list": true,
   "sticky log": true,
   "sticky resend": true,
+  "study status": true,
   softban: false,
   "submit-cert-details": true,
   subreddit: false,

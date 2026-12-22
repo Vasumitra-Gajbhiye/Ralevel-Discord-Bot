@@ -17,6 +17,7 @@ const qotdSystem = require("./systems/qotd");
 const welcomeSystem = require("./systems/welcome");
 const confessionsSystem = require("./systems/confessions.js");
 const definitionsSystem = require("./systems/definitions");
+const studySystem = require("./systems/study");
 const ruleSyncSystem = require("./systems/ruleSync");
 const modmailSystem = require("./systems/modmail");
 const modDmSystem = require("./systems/modDm");
@@ -61,6 +62,7 @@ async function connect(intentConfig) {
   welcomeSystem(client);
   confessionsSystem(client);
   definitionsSystem(client);
+  studySystem(client);
   ruleSyncSystem(client);
   const { handleModmailDm, handleModmailStaffReply } = modmailSystem(client);
   const { handleModDmUserMessage, handleModDmStaffReply } = modDmSystem(client);
