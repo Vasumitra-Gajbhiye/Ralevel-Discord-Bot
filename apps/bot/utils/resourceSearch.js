@@ -4,7 +4,7 @@
  */
 const { getResourceTitle } = require("@ralevel/shared/resourceCatalogue");
 const { STUDY_COURSES } = require("@ralevel/shared/studySources");
-const { PAPER_COUNTS, isSeriesOver, parseCambridgePaper } = require("./cambridgePapers");
+const { PAPER_COUNTS, isSeriesOver, parseCambridgePaper } = require("@ralevel/shared/cambridgePapers");
 const { COURSE_WORDS, OTHER_BOARDS, plain } = require("./studyReference");
 
 const RESOURCE_COURSES = Object.keys(STUDY_COURSES);
@@ -27,6 +27,7 @@ const KIND_WORDS = [
 ];
 const KIND_ORDER = [
   "notes",
+  "answer",
   "practice",
   "flashcards",
   "glossary",
@@ -198,7 +199,7 @@ function rankResources(request, resources, now) {
       if (ref) return { resource, rank: resource.ref === ref ? 0 : null };
       if (words) return { resource, rank: wordRank(resource, words) };
       // Only a course or a kind was named: whole-course pages.
-      return { resource, rank: resource.ref ? null : 0 };
+      return { resource, rank: resource.ref || resource.topicRef ? null : 0 };
     })
     .filter(({ rank }) => rank !== null)
     .sort(compareRequest(request, now))
@@ -220,9 +221,24 @@ function relatedResources(best, request, resources, now) {
   ];
 }
 
+/**
+ * A community answer on the topic that was asked for, to offer next to the page
+ * that covers it. Never instead of it, and not when another kind was asked for.
+ */
+function answerOnTopic(best, { courses, kind, ref }, resources) {
+  const topic = (ref ?? best.ref)?.split(".")[0];
+  if (!topic || kind) return [];
+  const course = courses[0] ?? best.course;
+  return resources.filter((r) => r.topicRef === topic && r.course === course).slice(0, 1);
+}
+
 function pickResult({ matches, request, resources, now, fallback = null }) {
   const [best, ...others] = matches;
-  const alternatives = [...others, ...relatedResources(best, request, resources, now)].filter(
+  const alternatives = [
+    ...answerOnTopic(best, request, resources),
+    ...others,
+    ...relatedResources(best, request, resources, now),
+  ].filter(
     (r, i, all) => r.id !== best.id && all.findIndex((x) => x.id === r.id) === i,
   );
   return { type: "result", best, alternatives: alternatives.slice(0, MAX_ALTERNATIVES), fallback };
@@ -380,7 +396,7 @@ function findResourceInText(text, course, resources) {
   const written = phraseKey(text);
   let best = null;
   for (const resource of resources) {
-    if (resource.course !== course || !resource.ref) continue;
+    if (resource.course !== course || !(resource.ref || resource.topicRef)) continue;
     for (const phrase of [resource.title, ...resource.aliases].map(phraseKey)) {
       const isBetter =
         !best ||
@@ -391,6 +407,17 @@ function findResourceInText(text, course, resources) {
     }
   }
   return best?.resource ?? null;
+}
+
+/** The approved topic that best matches a search's words, AS first, or null. */
+function findTopicByWords({ courses, level, words }, topics) {
+  if (!words) return null;
+  const ranked = topics
+    .filter((t) => (!courses.length || courses.includes(t.course)) && (!level || t.level === level))
+    .map((topic) => ({ topic, rank: wordRank(topic, words) }))
+    .filter(({ rank }) => rank !== null)
+    .sort((a, b) => a.rank - b.rank);
+  return ranked[0]?.topic ?? null;
 }
 
 /* ================= MENU VALUES ================= */
@@ -447,6 +474,7 @@ module.exports = {
   searchResources,
   suggestResources,
   findResourceInText,
+  findTopicByWords,
   encodeRequest,
   decodeRequest,
 };

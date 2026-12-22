@@ -4,15 +4,12 @@
  * never connects to Mongo, Clerk or Discord.
  */
 const fs = require("node:fs");
-const Module = require("node:module");
 const path = require("node:path");
-const { inspect } = require("node:util");
-const ts = require("typescript");
-const { DashboardAccess, HelpStat, applyReportAction, fileReport } = require("@ralevel/db");
+const { HelpStat, applyReportAction, fileReport } = require("@ralevel/db");
 const { fakeCollection } = require("../../bot/scripts/helpers/fakeCollection");
 const { fakeReportCases } = require("../../bot/scripts/helpers/fakeReportCases");
+const { SRC, captureLogs, fakeAccess, loadRoutes, session } = require("./helpers/dashboard");
 
-const SRC = path.join(__dirname, "../src");
 const GUILD = "400000000000000001";
 const OTHER_GUILD = "400000000000000002";
 const reporter = (n) => `20000000000000000${n}`;
@@ -24,87 +21,11 @@ function assert(condition, message) {
 
 /* ================= HARNESS ================= */
 
-let signedIn = null;
 let db;
 let access;
-const logs = [];
+let logs;
 const bodies = [];
-
-const stubs = {
-  "server-only": {},
-  "@clerk/nextjs/server": {
-    auth: async () => ({ userId: signedIn?.id ?? null }),
-    currentUser: async () =>
-      signedIn && {
-        primaryEmailAddressId: "main",
-        emailAddresses: [{ id: "main", emailAddress: signedIn.email }],
-      },
-    clerkClient: async () => {
-      throw Object.assign(new Error("no allowlist"), { status: 402 });
-    },
-  },
-  "@/lib/db": { ensureDb: async () => ({ DashboardAccess, HelpStat }) },
-};
-
-/** Run the TypeScript sources as they are, with only `stubs` replaced. */
-function loadRoutes() {
-  const load = Module._load;
-  Module._load = function patched(request, parent, isMain) {
-    if (Object.hasOwn(stubs, request)) return stubs[request];
-    const file = request.startsWith("@/") ? path.join(SRC, request.slice(2)) : request;
-    return load.call(this, file, parent, isMain);
-  };
-  Module._extensions[".ts"] = (module, filename) => {
-    const { outputText } = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-      fileName: filename,
-      compilerOptions: {
-        module: ts.ModuleKind.CommonJS,
-        target: ts.ScriptTarget.ES2022,
-        esModuleInterop: true,
-      },
-    });
-    module._compile(outputText, filename);
-  };
-  return {
-    reports: require(path.join(SRC, "app/api/reports/route.ts")),
-    report: require(path.join(SRC, "app/api/reports/[id]/route.ts")),
-    access: require(path.join(SRC, "app/api/access/route.ts")),
-    helpStats: require(path.join(SRC, "app/api/study/help-stats/route.ts")),
-    accessEntry: require(path.join(SRC, "app/api/access/[id]/route.ts")),
-  };
-}
 let routes;
-
-/** The dashboardaccess collection, one document per email. */
-function fakeAccess() {
-  access = [];
-  const query = (doc) => ({ lean: async () => (doc ? { ...doc } : null) });
-  const byId = (id) => access.find((d) => d._id === id);
-  const byEmail = ({ email }) => access.find((d) => d.email === email);
-  Object.assign(DashboardAccess, {
-    find: () => ({ sort: () => ({ lean: async () => access.map((d) => ({ ...d })) }) }),
-    findOne: (filter) => query(byEmail(filter)),
-    findById: (id) => query(byId(id)),
-    findByIdAndDelete: (id) => {
-      const doc = byId(id);
-      access = access.filter((d) => d !== doc);
-      return query(doc);
-    },
-    updateOne: async ({ _id }, { $set }) => Object.assign(byId(_id), $set),
-    findOneAndUpdate: async (filter, fields) => {
-      if (byEmail(filter)) Object.assign(byEmail(filter), fields);
-      else addPerson(fields);
-    },
-    create: async (fields) => addPerson(fields),
-  });
-}
-
-let nextPerson = 1;
-function addPerson(fields) {
-  const doc = { _id: `access-${nextPerson++}`, name: "", createdAt: new Date(), ...fields };
-  access.push(doc);
-  return doc;
-}
 
 const AMY = { id: "user_amy", email: "amy@example.com" };
 const BEN = { id: "user_ben", email: "ben@example.com" };
@@ -114,12 +35,11 @@ const OUTSIDER = { id: "user_out", email: "outsider@example.com" };
 
 function reset() {
   db = fakeReportCases();
-  fakeAccess();
+  access = fakeAccess();
   // An older entry has no canReviewReports field at all.
-  addPerson({ email: STAFF.email, name: "Staff" });
-  addPerson({ email: AMY.email, name: "Amy", canReviewReports: true });
-  addPerson({ email: BEN.email, name: "Ben", canReviewReports: true });
-  require(path.join(SRC, "lib/access.ts")).invalidateAllowlistCache();
+  access.add({ email: STAFF.email, name: "Staff" });
+  access.add({ email: AMY.email, name: "Amy", canReviewReports: true });
+  access.add({ email: BEN.email, name: "Ben", canReviewReports: true });
 }
 
 async function read(response) {
@@ -128,11 +48,11 @@ async function read(response) {
   return { status: response.status, ...JSON.parse(text) };
 }
 async function list(user, query = "") {
-  signedIn = user;
+  session.signedIn = user;
   return read(await routes.reports.GET(new Request(`http://test/api/reports${query}`)));
 }
 async function act(user, id, body) {
-  signedIn = user;
+  session.signedIn = user;
   const request = new Request(`http://test/api/reports/${id}`, {
     method: "POST",
     body: typeof body === "string" ? body : JSON.stringify(body),
@@ -140,7 +60,7 @@ async function act(user, id, body) {
   return read(await routes.report.POST(request, { params: Promise.resolve({ id }) }));
 }
 async function patchAccess(user, id, body) {
-  signedIn = user;
+  session.signedIn = user;
   const request = new Request(`http://test/api/access/${id}`, {
     method: "PATCH",
     body: JSON.stringify(body),
@@ -186,17 +106,17 @@ async function testAccess() {
   assert((await list(ADMIN)).status === 200, "permanent admins don't need an entry");
 
   // Lost while the page is open: the next request is refused, no waiting for a cache.
-  access.find((d) => d.email === AMY.email).canReviewReports = false;
+  access.find(AMY.email).canReviewReports = false;
   assert((await act(AMY, id, action)).status === 403, "losing report access works at once");
-  access = access.filter((d) => d.email !== BEN.email);
+  access.docs = access.docs.filter((d) => d.email !== BEN.email);
   assert((await list(BEN)).status === 403, "so does being removed from the dashboard");
   assert(db.cases[0].revision === 1, "still nothing changed");
 }
 
 async function testGranting() {
   reset();
-  const staffId = access.find((d) => d.email === STAFF.email)._id;
-  const entry = () => access.find((d) => d._id === staffId);
+  const staffId = access.find(STAFF.email)._id;
+  const entry = () => access.docs.find((d) => d._id === staffId);
   const refused = await patchAccess(STAFF, staffId, { canReviewReports: true });
   assert(refused.status === 403 && !entry().canReviewReports, "nobody can give themselves access");
   const sneaky = await patchAccess(STAFF, staffId, { name: "Sam", canReviewReports: true });
@@ -213,18 +133,18 @@ async function testGranting() {
   await patchAccess(AMY, staffId, { canReviewReports: false });
   assert((await list(STAFF)).status === 403, "and it can be taken away");
 
-  const admin = addPerson({ email: ADMIN.email });
+  const admin = access.add({ email: ADMIN.email });
   assert((await patchAccess(AMY, admin._id, { canReviewReports: false })).status === 400, "permanent admins keep it");
 
-  signedIn = STAFF;
+  session.signedIn = STAFF;
   const added = await read(await routes.access.POST(new Request("http://test/api/access", {
     method: "POST",
     body: JSON.stringify({ email: "new@example.com", canReviewReports: true }),
   })));
   assert(added.status === 200 && added.entry.canReviewReports === false, "a new person never starts with it");
-  signedIn = STAFF;
+  session.signedIn = STAFF;
   assert((await read(await routes.access.GET())).canGrantReports === false, "the page knows who can't give it");
-  signedIn = AMY;
+  session.signedIn = AMY;
   assert((await read(await routes.access.GET())).canGrantReports === true, "and who can");
 }
 
@@ -399,7 +319,7 @@ async function testHelpTotals() {
     { _id: "3", guildId: OTHER_GUILD, month, ...row },
   );
   for (const [user, status] of [[null, 401], [OUTSIDER, 403], [STAFF, 200]]) {
-    signedIn = user;
+    session.signedIn = user;
     const seen = await read(await routes.helpStats.GET());
     assert(seen.status === status && (status === 200 || !seen.items), `help totals answer ${status}: ${seen.status}`);
     if (status === 200) {
@@ -408,20 +328,26 @@ async function testHelpTotals() {
     }
   }
   stats.fail = new Error("mongo down");
-  signedIn = STAFF;
+  session.signedIn = STAFF;
   assert((await read(await routes.helpStats.GET())).status === 500, "a failed read says so");
 }
 
 async function main() {
   process.env.GUILD_ID = GUILD;
   process.env.DASHBOARD_ADMIN_EMAILS = ADMIN.email;
-  const restore = ["log", "warn", "error"].map((level) => {
-    const original = console[level];
-    console[level] = (...args) => logs.push(args.map((a) => inspect(a, { depth: 9 })).join(" "));
-    return () => (console[level] = original);
-  });
+  const capture = captureLogs();
+  ({ logs } = capture);
   try {
-    routes = loadRoutes();
+    routes = loadRoutes(
+      {
+        reports: "app/api/reports/route.ts",
+        report: "app/api/reports/[id]/route.ts",
+        access: "app/api/access/route.ts",
+        accessEntry: "app/api/access/[id]/route.ts",
+        helpStats: "app/api/study/help-stats/route.ts",
+      },
+      { HelpStat },
+    );
     await testAccess();
     await testGranting();
     await testList();
@@ -432,7 +358,7 @@ async function main() {
     await testHelpTotals();
     testPrivacy();
   } finally {
-    restore.forEach((fn) => fn());
+    capture.stop();
   }
   console.log("verify-reports-api: all checks passed");
   process.exit(0);

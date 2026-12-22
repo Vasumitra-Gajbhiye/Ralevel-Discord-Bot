@@ -344,8 +344,9 @@ function buildQueueLine(question, subjectName, now) {
  * The private queue. Titles come from Discord through the thread links, so this
  * holds none of the students' words.
  * @param {{ id: string, label: string }[]} subjects  the filters to offer
+ * @param {boolean} showAnswers  the way to suggest reviewed answers (systems/communityAnswers.js)
  */
-function buildQueue({ userId, filter, page, items, total, lateCount, subjects, askChannelId, now }) {
+function buildQueue({ userId, filter, page, items, total, lateCount, subjects, askChannelId, showAnswers = false, now }) {
   const pages = Math.max(1, Math.ceil(total / QUEUE_PAGE_SIZE));
   const nameOf = (id) => subjects.find((s) => s.id === id)?.label ?? id;
   const lines = items.map((q) => buildQueueLine(q, nameOf(q.subjectId), now));
@@ -395,6 +396,7 @@ function buildQueue({ userId, filter, page, items, total, lateCount, subjects, a
           : []),
         go(page, "Refresh"),
         ...(askChannelId ? [buildAskButton(userId, askChannelId, "Ask a question")] : []),
+        ...(showAnswers ? [button(`ans:hub:${userId}:1`, "Reviewed answers")] : []),
       ),
     ],
   );
@@ -431,6 +433,8 @@ module.exports = {
   readPreview,
   buildThreadName,
   notice,
+  button,
+  row,
   buildAskButton,
   buildQuestionForm,
   buildSubjectPicker,

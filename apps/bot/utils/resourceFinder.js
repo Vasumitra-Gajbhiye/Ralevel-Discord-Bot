@@ -12,7 +12,8 @@ const {
   isResourceStale,
 } = require("@ralevel/shared/resourceCatalogue");
 const { STUDY_COURSES } = require("@ralevel/shared/studySources");
-const { PAPER_COUNTS, describePaper } = require("./cambridgePapers");
+const { OTHER_TOPIC } = require("@ralevel/shared/studyTopics");
+const { PAPER_COUNTS, describePaper } = require("@ralevel/shared/cambridgePapers");
 const { truncate } = require("./definitions");
 const { tryGetGuildConfig } = require("./guildConfigStore");
 const { findAskChannelId } = require("./helpAccess");
@@ -28,6 +29,12 @@ const {
   suggestResources,
 } = require("./resourceSearch");
 const { countResource } = require("./resourceStats");
+const {
+  getAnswerId,
+  getAnswerNo,
+  getPublishedAnswers,
+  isAnswerId,
+} = require("./publishedAnswers");
 const { canUseCommand, isStudyFeatureEnabled } = require("./studyPolicy");
 const {
   MAX_OPTIONS,
@@ -39,6 +46,7 @@ const {
   checkCourseAccess,
   courseLabel,
 } = require("./studyReference");
+const { countTopicGap, getRequestTopicId, getResourceTopicId } = require("./topicGaps");
 
 const RESOURCE_FEATURE = "resources";
 const RESOURCE_SETTING_KEY = "resource";
@@ -63,8 +71,10 @@ const levelLabel = (level) => LEVELS.find((l) => l.value === level).name;
 
 /* ================= ACCESS ================= */
 
-function activeResources() {
-  return getActiveResources(tryGetGuildConfig()?.study, RESOURCES);
+/** Every link that may be shown now: the catalogue and published community answers. */
+async function loadActiveResources(now) {
+  const answers = await getPublishedAnswers(now);
+  return getActiveResources(tryGetGuildConfig()?.study, [...RESOURCES, ...answers]);
 }
 
 /** Map of course -> restriction decision. */
@@ -88,7 +98,7 @@ async function resourceChoices({ query, board, level, guild }) {
   if (board && board !== "cambridge") return [];
 
   const request = parseResourceQuery(query, { level });
-  const found = suggestResources(request, activeResources());
+  const found = suggestResources(request, await loadActiveResources());
   const access = await checkCourses(found.map((r) => r.course), guild);
   const seen = new Set();
   return found
@@ -146,12 +156,14 @@ function buildResourceMessage({ best, alternatives = [], heading = "Also useful"
     embed.addFields({ name: heading, value: alternatives.map(listLink).join("\n") });
   }
 
+  // The answers on the card, to check when a button is pressed: they can be withdrawn.
+  const answerNos = [best, ...alternatives].map((r) => getAnswerNo(r.id)).filter(Boolean).join(".");
   const feedback = [
     [HELPFUL_PREFIX, "Helpful", "👍"],
     [STUCK_PREFIX, "Still stuck", "🙋"],
   ].map(([prefix, label, emoji]) =>
     new ButtonBuilder()
-      .setCustomId(`${prefix}${userId}:${best.course}`)
+      .setCustomId(`${prefix}${userId}:${best.course}:${getResourceTopicId(best)}:${answerNos}`)
       .setLabel(label)
       .setEmoji(emoji)
       .setStyle(ButtonStyle.Secondary),
@@ -310,6 +322,9 @@ function buildPaperMessage(outcome, request, { userId, now }) {
 
 /* ================= LOOKUP ================= */
 
+// Withdrawn, expired, being corrected, turned off or not readable right now
+const ANSWER_GONE = "That answer isn't available right now. Search again to see what is.";
+
 async function answerResource(resource, { userId, guild, now, alternatives, notes }) {
   const access = await checkCourses([resource.course], guild);
   const decision = access.get(resource.course);
@@ -317,9 +332,12 @@ async function answerResource(resource, { userId, guild, now, alternatives, note
   return buildResourceMessage({ best: resource, alternatives, notes, userId, now });
 }
 
-/** @returns {Promise<{ message: object, course: string | null, counts: string[] }>} */
+/**
+ * `best` is the closest page, for counting what was missing.
+ * @returns {Promise<{ message: object, course: string | null, counts: string[], best?: object }>}
+ */
 async function answerRequest(request, { userId, guild, now }) {
-  const outcome = searchResources(request, activeResources(), now);
+  const outcome = searchResources(request, await loadActiveResources(now), now);
 
   if (outcome.type === "none") {
     // Don't say "no match" about a subject that is hidden.
@@ -367,15 +385,17 @@ async function answerRequest(request, { userId, guild, now }) {
     }),
     course,
     counts: outcome.fallback ? ["noMatch"] : [],
+    best: outcome.best,
   };
 }
 
 /** A link picked from autocomplete or a menu, or null if it isn't a link ID. */
 async function lookupById(id, context) {
-  if (!RESOURCES.some((r) => r.id === id)) return null;
-  const resources = activeResources();
+  if (!isAnswerId(id) && !RESOURCES.some((r) => r.id === id)) return null;
+  const resources = await loadActiveResources(context.now);
   const resource = resources.find((r) => r.id === id);
   if (!resource) {
+    if (isAnswerId(id)) return buildNotice(ANSWER_GONE);
     return buildNotice("That link has been withdrawn. Search again to see what's available.");
   }
   if (resource.paper) {
@@ -393,22 +413,26 @@ async function lookupResource({ query, board = null, level = null, userId, guild
 
   const chosen = await lookupById(query, context);
   if (chosen) {
-    countResource(RESOURCES.find((r) => r.id === query).course, ["searches"]);
+    const picked = [...RESOURCES, ...(await getPublishedAnswers(now))].find((r) => r.id === query);
+    countResource(picked?.course ?? null, ["searches"]);
     return chosen;
   }
 
   const request = parseResourceQuery(query, { level });
   if (request.unsupported || (board && board !== "cambridge")) {
     countResource(null, ["searches", "noMatch"]);
+    countTopicGap(OTHER_TOPIC, "searches");
     return buildUnsupportedMessage({ board, unsupported: request.unsupported, query });
   }
   if (isEmptyRequest(request)) {
     countResource(null, ["searches", "noMatch"]);
+    countTopicGap(OTHER_TOPIC, "searches");
     return buildNoMatchMessage();
   }
 
-  const { message, course, counts } = await answerRequest(request, context);
+  const { message, course, counts, best } = await answerRequest(request, context);
   countResource(course, ["searches", ...counts]);
+  if (counts.includes("noMatch")) countTopicGap(getRequestTopicId(request, best), "searches");
   return message;
 }
 
@@ -431,7 +455,7 @@ async function suggestForQuestion({ text, courses, member, guild }) {
   const course = courses.find((code) => STUDY_COURSES[code]);
   if (!course || !isStudyFeatureEnabled(RESOURCE_FEATURE)) return null;
   if (!canUseCommand(RESOURCE_SETTING_KEY, member)) return null;
-  const resource = findResourceInText(text, course, activeResources());
+  const resource = findResourceInText(text, course, await loadActiveResources());
   if (!resource || !(await checkCourses([course], guild)).get(course).allowed) return null;
   return `[${getResourceTitle(resource)}](<${resource.url}>) (${describeKind(resource)})`;
 }
@@ -460,11 +484,20 @@ async function buildStuckHelp({ course, userId, member, guild }) {
   };
 }
 
+async function areAnswersActive(answerNos) {
+  const ids = answerNos.split(".").filter(Boolean).map(getAnswerId);
+  if (!ids.length) return true;
+  const active = new Set((await loadActiveResources()).map((r) => r.id));
+  return ids.every((id) => active.has(id));
+}
+
 /**
- * Helpful / Still stuck. Removes the feedback buttons so a card counts once.
+ * Helpful / Still stuck. Removes the feedback buttons so a card counts once, and
+ * the links if a community answer on it isn't available anymore.
+ * @param {string} [request.answerNos]  "12.15"; missing on cards sent before answers existed
  * @returns {Promise<object>} an edit for the card
  */
-async function answerFeedback({ kind, course, message, userId, member, guild }) {
+async function answerFeedback({ kind, course, topicId, answerNos = "", message, userId, member, guild }) {
   if (!isStudyFeatureEnabled(RESOURCE_FEATURE)) return buildDisabledMessage();
   if (!STUDY_COURSES[course]) return buildNoMatchMessage();
   const decision = (await checkCourses([course], guild)).get(course);
@@ -472,11 +505,18 @@ async function answerFeedback({ kind, course, message, userId, member, guild }) 
   if (!decision.allowed) return buildHiddenMessage(decision);
 
   countResource(course, [kind]);
+  if (kind === "stillStuck") countTopicGap(topicId, kind);
   const [openButton] = message.components[0].components;
   const { text, buttons } =
     kind === "helpful"
       ? { text: "Thanks, glad it helped!", buttons: [] }
       : await buildStuckHelp({ course, userId, member, guild });
+  if (!(await areAnswersActive(answerNos))) {
+    return {
+      ...buildNotice(`${ANSWER_GONE}\n${text}`),
+      components: buttons.length ? [new ActionRowBuilder().addComponents(...buttons)] : [],
+    };
+  }
   return {
     content: text,
     embeds: message.embeds,

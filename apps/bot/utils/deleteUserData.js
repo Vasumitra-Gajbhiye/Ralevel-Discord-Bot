@@ -9,6 +9,7 @@ const {
   UserPrivacy,
   ReportCase,
   deleteHelpData,
+  deleteAnswerData,
 } = require("@ralevel/db");
 const { getRanks } = require("../systems/rankSystem");
 const { ensureTierRoleAndCheckAdded } = require("./repAwards");
@@ -151,6 +152,7 @@ async function deleteUserData({ guild, guildId, userId }) {
         { $pull: { reporters: { userId } } }
       ),
       deleteHelpData(userId),
+      deleteAnswerData(userId),
     ]);
     await UserPrivacy.updateOne(
       { userId },

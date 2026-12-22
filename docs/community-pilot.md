@@ -35,6 +35,33 @@ Complete release 3 before enabling student access to subject content. Until then
 - **State** · Keep a durable question ID, author ID, channel/thread IDs, subject, status, assignee, claim expiry, selected answer ID and timestamps. Store attempts in their Discord thread. Use conditional updates so two helpers cannot both claim a question. Recovery after restart must not duplicate a ping or a case. Use the existing [rep checks](../apps/bot/utils/repAwards.js) independently of solved status.
 - **Privacy** · Collect no raw search history. Keep personal subject preferences and retries optional. Offer clear, pause and delete controls. Extend [privacy status and deletion](../apps/bot/utils/deleteUserData.js) before storing study data. Proposed defaults are 30 days for closed queue metadata and 90 days of inactivity for saved study items. Explain separately what remains in Discord and which moderation records follow staff policy. No unsolicited DMs or stranger matching.
 
+## Reviewed answers: a three-example pilot
+
+> [!WARNING]
+> **These are examples, not approved answers.** They were written to show the length and format. No subject expert has checked them. Each needs a subject lead to check or rewrite it, and a second person to approve it, before anyone publishes it.
+
+One per subject, so each subject lead goes through the whole [path](systems.md#22-community-answers) once.
+
+| | Physics | Chemistry | Economics |
+| --- | --- | --- | --- |
+| **Topic** | 9702 · 2 Kinematics | 9701 · 1 Atomic structure | 9708 · 2 The price system and the microeconomy |
+| **Exam years** | 2025–2027 | 2025–2027 | 2026–2028 |
+| **Title** | Why a heavier object doesn't fall faster | Why aluminium is easier to ionise than magnesium | Moving along a demand curve or shifting it |
+| **Explanation** | Without air resistance, the only force is weight, *mg*. A heavier object has more weight, but it also has more mass to accelerate, in the same proportion. So *a = F/m = mg/m = g*: the mass cancels. With air resistance the forces no longer cancel this way, so a feather and a stone do fall differently. | The first ionisation energy usually rises across a period, because the nuclear charge grows while the shielding stays similar. From Mg to Al it drops. Magnesium loses a 3s electron. Aluminium loses a 3p electron, which is higher in energy and partly shielded by the full 3s subshell, so less energy is needed. | If only the price of the good changes, buyers move along the same curve: the quantity demanded changes. If something else changes, such as income, tastes or the price of a substitute, a different quantity is demanded at every price. The whole curve shifts: demand changes. |
+| **Common mistake** | "Heavier means more force, so more acceleration." It leaves out that more mass also needs more force. | Writing only "aluminium has more protons". That would make its ionisation energy higher, not lower. | Writing "demand fell because the price rose". The quantity demanded fell; demand didn't change. |
+| **Source to check against** | 9702 syllabus, topics 2 and 3 | 9701 syllabus, topic 1 | 9708 syllabus, topic 2 |
+| **Review date** | 6 months | 6 months | 6 months |
+
+**Steps**
+
+1. [ ] **Helper** suggests the answer in `/helper` → **Reviewed answers**, in their own words.
+2. [ ] **Subject lead** checks it against the syllabus and a textbook, and that it isn't copied. Request changes at least once, to try that step.
+3. [ ] **Website owner** publishes the copy. A reviewer confirms the page.
+4. [ ] **Anyone** finds it with `/resource` on a phone.
+5. [ ] **Subject lead** corrects one of the three, and withdraws one at the end. Check that each leaves `/resource` within 15 seconds.
+
+After four weeks, write down for each answer: minutes spent writing and reviewing, corrections needed, **Helpful** and **Still stuck** on its subject, and what **What students couldn't find** suggests next. Totals are per subject, not per answer. Go on only if reviewers have time for it.
+
 ## Acceptance examples
 
 The expected behaviour depends on the test catalogue. Include both a published result and an absent result for each supported content type.

@@ -5,7 +5,7 @@ const {
   ButtonBuilder,
   ButtonStyle,
 } = require("discord.js");
-const { HELP_RETENTION_DAYS, REPORT_RETENTION_DAYS } = require("@ralevel/db");
+const { ANSWER_RETENTION_DAYS, HELP_RETENTION_DAYS, REPORT_RETENTION_DAYS } = require("@ralevel/db");
 const {
   isContentOptedOut,
   setContentOptOut,
@@ -30,6 +30,8 @@ const OPT_OUT_SCOPE =
 const REPORTS_NOTE = `If you've used **Report privately**, your ID is kept with the report so it's counted once. Moderators aren't shown it, and it's deleted ${REPORT_RETENTION_DAYS} days after the case closes.`;
 
 const HELP_NOTE = `Questions you asked with **/helper** or took as a helper: IDs, status and times, never the text. Deleted ${HELP_RETENTION_DAYS} days after a question is solved or closed.`;
+
+const ANSWERS_NOTE = `Reviewed answers you suggested as a helper: the text and your ID, which reviewers aren't shown. Rejected and withdrawn ones are deleted after ${ANSWER_RETENTION_DAYS} days.`;
 
 const NOT_DELETED =
   "Moderation records (warnings, notes, timeouts, bans, reports about your messages), modmail tickets, confessions, " +
@@ -67,12 +69,13 @@ async function handleStatus(interaction) {
           `• Poll votes: **${data.pollVotes}**`,
           "• Your privacy preferences",
           `• ${HELP_NOTE}`,
+          `• ${ANSWERS_NOTE}`,
           `• ${REPORTS_NOTE}`,
         ].join("\n"),
       },
       {
         name: "Deleting your data",
-        value: `\`/privacy delete-my-data\` removes your XP, message count, reputation (and rep records), poll votes, the records of your help questions and your ID in private reports you've sent. Threads and messages in Discord stay.\n${NOT_DELETED}`,
+        value: `\`/privacy delete-my-data\` removes your XP, message count, reputation (and rep records), poll votes, the records of your help questions, answers you suggested that were never approved, and your ID in approved answers and private reports. Threads and messages in Discord stay.\n${NOT_DELETED}`,
       },
       { name: "Privacy policy", value: PRIVACY_POLICY_URL },
     )
@@ -119,7 +122,7 @@ async function handleDeleteMyData(interaction) {
     content: [
       "⚠️ **Delete your data?** This can't be undone.",
       "",
-      "This permanently deletes your **XP and message count**, **reputation** (and records of rep you gave or received), **poll votes** and the records of your **help questions** (their threads stay, but leave the queue), and removes rank / reputation roles they earned you. It also removes your ID from any **private reports** you've sent; the reports stay.",
+      "This permanently deletes your **XP and message count**, **reputation** (and records of rep you gave or received), **poll votes** and the records of your **help questions** (their threads stay, but leave the queue), and removes rank / reputation roles they earned you. It also deletes **answers you suggested** that were never approved, and removes your ID from approved ones and from any **private reports** you've sent; those stay.",
       "Your message-content setting is kept.",
       "",
       NOT_DELETED,

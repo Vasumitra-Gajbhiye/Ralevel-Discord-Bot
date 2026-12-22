@@ -5,11 +5,12 @@ import { requireAllowlistedAuth } from "@/lib/auth";
 import {
   deleteAccessEntryById,
   findAccessEntryById,
+  findAnswerReviewer,
   findReportReviewer,
-  isPermanentReportReviewer,
+  isPermanentAdmin,
   normalizeEmail,
   SEED_EMAIL,
-  setReportAccess,
+  setAccessPermissions,
   upsertAccessLabel,
 } from "@/lib/access";
 
@@ -19,6 +20,13 @@ const updateEntrySchema = z
   .object({
     name: z.string().trim().max(120).optional(),
     canReviewReports: z.boolean().optional(),
+    canReviewAnswers: z.boolean().optional(),
+    // Empty takes it off again
+    discordUserId: z
+      .string()
+      .trim()
+      .regex(/^(?:\d{17,20})?$/, "A Discord ID is 17 to 20 digits")
+      .optional(),
   })
   .refine((body) => Object.values(body).some((value) => value !== undefined), {
     message: "Nothing to change",
@@ -54,7 +62,8 @@ export async function PATCH(
       );
     }
 
-    const { name, canReviewReports } = parsed.data;
+    const { name, ...permissions } = parsed.data;
+    const { canReviewReports, canReviewAnswers, discordUserId } = permissions;
     if (canReviewReports !== undefined) {
       // Otherwise anyone on the allowlist could give it to themselves.
       if (!(await findReportReviewer(authResult.email))) {
@@ -63,21 +72,55 @@ export async function PATCH(
           { status: 403 },
         );
       }
-      if (!canReviewReports && isPermanentReportReviewer(entry.email)) {
+      if (!canReviewReports && isPermanentAdmin(entry.email)) {
         return NextResponse.json(
           { error: "This admin always has report access" },
           { status: 400 },
         );
       }
-      await setReportAccess(id, canReviewReports);
+    }
+    if (canReviewAnswers !== undefined || discordUserId !== undefined) {
+      if (!(await findAnswerReviewer(authResult.email))) {
+        return NextResponse.json(
+          { error: "Only someone with answer access can change it" },
+          { status: 403 },
+        );
+      }
+      if (canReviewAnswers === false && isPermanentAdmin(entry.email)) {
+        return NextResponse.json(
+          { error: "This admin always has answer access" },
+          { status: 400 },
+        );
+      }
+      // It shows which suggestions are theirs, so they can't approve those.
+      if (
+        discordUserId !== undefined &&
+        normalizeEmail(entry.email) === normalizeEmail(authResult.email)
+      ) {
+        return NextResponse.json(
+          { error: "Someone else with answer access has to set your Discord ID" },
+          { status: 403 },
+        );
+      }
+    }
+    if (Object.keys(permissions).length) {
+      try {
+        await setAccessPermissions(id, permissions);
+      } catch (err) {
+        if ((err as { code?: number }).code !== 11000) throw err;
+        return NextResponse.json(
+          { error: "Someone else on this list already has that Discord ID" },
+          { status: 409 },
+        );
+      }
     }
     if (name !== undefined) await upsertAccessLabel(entry.email, name);
 
     return NextResponse.json({
       entry: {
         ...entry,
+        ...permissions,
         name: name ?? entry.name,
-        canReviewReports: canReviewReports ?? entry.canReviewReports,
       },
     });
   } catch (err) {

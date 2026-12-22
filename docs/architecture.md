@@ -202,6 +202,7 @@ Separate modules each register `interactionCreate` and self-filter:
 | `systems/study.js` | `/study` and `/resource` menus, and the `/resource` feedback buttons |
 | `systems/reports.js` | **Report privately** menu and buttons |
 | `systems/helpQueue.js` | `/helper` form, preview, question card and queue |
+| `systems/communityAnswers.js` | Suggesting reviewed answers from the queue |
 
 There is no central interaction router (unlike messages).
 

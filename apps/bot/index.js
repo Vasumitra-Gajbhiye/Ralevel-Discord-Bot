@@ -25,6 +25,7 @@ const {
   helpQueueSystem,
   startHelpQueueSweeper,
 } = require("./systems/helpQueue");
+const { communityAnswersSystem } = require("./systems/communityAnswers");
 const ruleSyncSystem = require("./systems/ruleSync");
 const modmailSystem = require("./systems/modmail");
 const modDmSystem = require("./systems/modDm");
@@ -72,6 +73,7 @@ async function connect(intentConfig) {
   studySystem(client);
   reportSystem(client);
   helpQueueSystem(client);
+  communityAnswersSystem(client);
   ruleSyncSystem(client);
   const { handleModmailDm, handleModmailStaffReply } = modmailSystem(client);
   const { handleModDmUserMessage, handleModDmStaffReply } = modDmSystem(client);

@@ -9,6 +9,7 @@ const Definition = require("./models/definition");
 const DefinitionRequest = require("./models/definitionRequest");
 const ReportCase = require("./models/reportCase");
 const HelpQuestion = require("./models/helpQuestion");
+const CommunityAnswer = require("./models/communityAnswer");
 
 async function seedCounter(counterName, maxValue) {
   if (maxValue <= 0) return;
@@ -71,6 +72,8 @@ module.exports = async () => {
   await ReportCase.init();
   // One question per confirmed preview relies on the unique previewId index.
   await HelpQuestion.init();
+  // One suggestion per sent preview relies on the unique previewId index.
+  await CommunityAnswer.init();
 
   console.log("✅ MongoDB Connected");
 };

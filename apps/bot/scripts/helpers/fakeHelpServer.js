@@ -7,15 +7,18 @@ require.cache[redisPath] = { id: redisPath, filename: redisPath, loaded: true, e
 
 const { ChannelType, PermissionsBitField } = require("discord.js");
 const {
+  CommunityAnswer,
   Counter,
   ExamPaper,
   HelpQuestion,
   HelpStat,
   HelperRole,
   ResourceStat,
+  TopicGap,
 } = require("@ralevel/db");
 const { fakeCollection } = require("./fakeCollection");
 const { setGuildConfig } = require("../../utils/guildConfigStore");
+const { clearAnswerCache } = require("../../utils/publishedAnswers");
 const { clearPaperCache } = require("../../utils/studyPolicy");
 
 const HOUR = 3_600_000;
@@ -42,6 +45,7 @@ const world = {};
 function configure({
   enabled = true,
   resources = true,
+  answers = false,
   channels = [PHYSICS, SHARED],
   roles = {},
   ephemeral = {},
@@ -74,7 +78,7 @@ function configure({
       ],
     },
     study: {
-      features: { helpQueue: enabled, resources },
+      features: { helpQueue: enabled, resources, answers },
       scheduleConfirmedUntil: new Date(Date.now() + 24 * HOUR).toISOString().slice(0, 10),
       helpChannelIds: channels,
       helpStaffRoleKeys: staff,
@@ -250,7 +254,10 @@ function reset(options) {
     mappings: new Map([PHYSICS, SHARED, PLAIN].map((id) => [id, HELPERS])),
     questions: fakeCollection(HelpQuestion, { unique: [["questionNo"], ["previewId"]] }),
     stats: fakeCollection(HelpStat, { unique: [["guildId", "month", "subjectId"]] }),
+    answers: fakeCollection(CommunityAnswer, { unique: [["answerNo"], ["previewId"]] }),
+    gaps: fakeCollection(TopicGap, { unique: [["guildId", "month", "topicId"]] }),
   });
+  clearAnswerCache();
   fakeCollection(Counter);
   fakeCollection(ResourceStat);
   world.guild = makeGuild();

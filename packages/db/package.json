@@ -17,6 +17,10 @@
     "./reportConfig": {
       "types": "./src/reportConfig.d.ts",
       "default": "./src/reportConfig.js"
+    },
+    "./answerConfig": {
+      "types": "./src/answerConfig.d.ts",
+      "default": "./src/answerConfig.js"
     }
   },
   "dependencies": {

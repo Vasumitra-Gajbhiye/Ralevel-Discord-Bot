@@ -12,6 +12,8 @@ type DashboardAccessDoc = {
   email: string;
   name?: string;
   canReviewReports?: boolean;
+  canReviewAnswers?: boolean;
+  discordUserId?: string;
   createdAt: Date;
 };
 
@@ -20,6 +22,8 @@ export type AccessEntry = {
   email: string;
   name: string;
   canReviewReports: boolean;
+  canReviewAnswers: boolean;
+  discordUserId: string;
   createdAt: number;
 };
 
@@ -38,8 +42,8 @@ function getEnvAdminEmails(): string[] {
     .filter(Boolean);
 }
 
-/** These emails always have report access, so someone can always grant it. */
-export function isPermanentReportReviewer(email: string): boolean {
+/** These emails always have report and answer access, so someone can always grant it. */
+export function isPermanentAdmin(email: string): boolean {
   const normalized = normalizeEmail(email);
   return normalized === SEED_EMAIL || getEnvAdminEmails().includes(normalized);
 }
@@ -49,12 +53,14 @@ export function invalidateAllowlistCache(): void {
 }
 
 function docToEntry(doc: DashboardAccessDoc): AccessEntry {
+  const isPermanent = isPermanentAdmin(doc.email);
   return {
     id: doc._id.toString(),
     email: doc.email,
     name: doc.name ?? "",
-    canReviewReports:
-      doc.canReviewReports === true || isPermanentReportReviewer(doc.email),
+    canReviewReports: doc.canReviewReports === true || isPermanent,
+    canReviewAnswers: doc.canReviewAnswers === true || isPermanent,
+    discordUserId: doc.discordUserId ?? "",
     createdAt: new Date(doc.createdAt).getTime(),
   };
 }
@@ -99,29 +105,45 @@ export async function isEmailAllowlisted(email: string): Promise<boolean> {
   return emails.has(normalized);
 }
 
-/**
- * The person's name if they may see private reports, otherwise null. Read from
- * the database every time, so removing access works at once.
- */
+/** Read from the database every time, so removing access works at once. */
+async function findAccessDocument(
+  email: string,
+): Promise<DashboardAccessDoc | null> {
+  const { DashboardAccess } = await ensureDb();
+  return DashboardAccess.findOne({
+    email: normalizeEmail(email),
+  }).lean() as Promise<DashboardAccessDoc | null>;
+}
+
+/** The person's name if they may see private reports, otherwise null. */
 export async function findReportReviewer(
   email: string,
 ): Promise<{ name: string } | null> {
-  const { DashboardAccess } = await ensureDb();
-  const doc = (await DashboardAccess.findOne({
-    email: normalizeEmail(email),
-  }).lean()) as DashboardAccessDoc | null;
-  if (doc?.canReviewReports !== true && !isPermanentReportReviewer(email)) {
+  const doc = await findAccessDocument(email);
+  if (doc?.canReviewReports !== true && !isPermanentAdmin(email)) {
     return null;
   }
   return { name: doc?.name ?? "" };
 }
 
-export async function setReportAccess(
+/** Who the person is if they may review community answers, otherwise null. */
+export async function findAnswerReviewer(
+  email: string,
+): Promise<{ name: string; discordUserId: string } | null> {
+  const doc = await findAccessDocument(email);
+  if (doc?.canReviewAnswers !== true && !isPermanentAdmin(email)) return null;
+  return { name: doc?.name ?? "", discordUserId: doc?.discordUserId ?? "" };
+}
+
+/** Rejects with code 11000 if someone else already has the Discord ID. */
+export async function setAccessPermissions(
   id: string,
-  canReviewReports: boolean,
+  fields: Partial<
+    Pick<AccessEntry, "canReviewReports" | "canReviewAnswers" | "discordUserId">
+  >,
 ): Promise<void> {
   const { DashboardAccess } = await ensureDb();
-  await DashboardAccess.updateOne({ _id: id }, { $set: { canReviewReports } });
+  await DashboardAccess.updateOne({ _id: id }, { $set: fields });
 }
 
 export async function listAccessEntries(): Promise<AccessEntry[]> {
