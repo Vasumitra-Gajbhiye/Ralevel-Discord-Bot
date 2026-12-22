@@ -295,6 +295,7 @@ const DEFAULT_COMMAND_DISCORD_PERMISSIONS = {
   study: "",
   resource: "",
   "Give Rep": "",
+  "Report privately": "",
 };
 
 /**
@@ -403,6 +404,7 @@ const DEFAULT_COMMAND_PERMISSIONS = {
   "study formula": [],
   resource: [],
   "Give Rep": [],
+  "Report privately": [],
 };
 
 /**
@@ -467,6 +469,7 @@ const DEFAULT_COMMAND_EPHEMERAL = {
   poll: true,
   privacy: true,
   "Give Rep": true,
+  "Report privately": true,
   "privacy-policy": false,
   purge: true,
   purgeuser: false,
