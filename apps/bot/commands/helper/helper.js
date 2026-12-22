@@ -11,6 +11,10 @@ const {
 
 const { getGuildConfig } = require("../../utils/guildConfigStore");
 
+/** discord.js gives every collector failure the same code and names the reason in the text. */
+const isTimeout = (err) =>
+  err?.code === "InteractionCollectorError" && err.message.endsWith("reason: time");
+
 module.exports = {
   data: new SlashCommandBuilder()
     .setName("helper")
@@ -59,26 +63,28 @@ module.exports = {
       components: [row],
     });
 
+    let button;
     try {
-      const button = await msg.awaitMessageComponent({
+      button = await msg.awaitMessageComponent({
         filter: (i) => i.user.id === interaction.user.id,
         time: pingDelayMs,
       });
-
-      if (button.customId === "cancel_request") {
-        await button.update({
-          content: "✅ Helper request cancelled.",
-          embeds: [],
-          components: [],
-        });
-      }
-    } catch {
+    } catch (err) {
+      // Only running out of time means help is still wanted. Anything else, such
+      // as a deleted message, must not ping the role.
+      if (!isTimeout(err)) throw err;
       await interaction.channel.send({
         content: `📩 <@&${helperRoleId}> — help requested by <@${interaction.user.id}>`,
       });
 
       // Clean chat
-      await interaction.deleteReply();
+      return interaction.deleteReply();
     }
+
+    await button.update({
+      content: "✅ Helper request cancelled.",
+      embeds: [],
+      components: [],
+    });
   },
 };
