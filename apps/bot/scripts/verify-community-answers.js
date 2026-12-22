@@ -122,7 +122,8 @@ async function testNominate() {
   // A double click, and two at once
   const results = await Promise.all([press(preview, "Send for review", amy), press(preview, "Send for review", amy)]);
   assert(results.filter(Boolean).length === 1 && results.find(Boolean).content.includes("Sent for review"), "one answer");
-  assert((await press(preview, "Cancel", amy)) === null, "a late Cancel changes nothing");
+  assert((await press(preview, "Send for review", amy)).content.includes("as A1"), "a repeat says the same");
+  assert(!(await press(preview, "Cancel", amy)).content.includes("Nothing was sent"), "a late Cancel doesn't claim otherwise");
   assert(world.answers.docs.length === 1, "saved once");
   const answer = saved();
   assert(answer.status === "review" && answer.origin === "question" && !answer.redditUrl, "it waits for review");
@@ -246,9 +247,11 @@ async function testOwn() {
   const preview = await openPreview();
   await press(preview, "Send for review", amy);
   const retry = await press({ ...preview, embeds: [{ ...preview.embeds[0], title: "Other" }], id: preview.id }, "Send for review", amy);
-  assert(retry === null || !retry.content.includes("Sent"), "a changed preview never silently counts as sent");
-  const direct = await nominateAnswer({ guildId: GUILD, previewId: preview.id, nominatorId: AMY, origin: "question", content: { ...CONTENT, title: "Other" } });
-  assert(direct.problem === "alreadySent" && world.answers.docs.length === 1, "also after a restart");
+  assert(retry.content.includes("already sent this one") && retry.embeds[0].title === "Other", "a changed preview never silently counts as sent");
+  assert(world.answers.docs.length === 1 && saved().title === TEXT.title, "and is not saved twice");
+  const other = await openPreview();
+  assert((await press(other, "Cancel", amy)).content.includes("Nothing was sent"), "Cancel");
+  assert((await press(other, "Send for review", amy)) === null && world.answers.docs.length === 1, "nothing is sent after that");
 
   await act(saved(), "request", REVIEWER, { reason: "Name the forces." });
   const openOwn = async (props = amy) => {
@@ -260,7 +263,7 @@ async function testOwn() {
   assert((await openOwn(ben)).content.includes("haven't suggested"), "only your own");
   const form = await press(own, "Edit", amy);
   const changed = await submit(form, { ...TEXT, title: "Forces on zorbles" }, amy);
-  assert((await press(changed, "Send for review", amy)).content.includes("#1"), "sent again");
+  assert((await press(changed, "Send for review", amy)).content.includes("A1"), "sent again");
   assert(saved().status === "review" && saved().title === "Forces on zorbles" && world.answers.docs.length === 1, "as the same entry");
 
   // Changed by a reviewer after it was opened
@@ -277,8 +280,11 @@ async function testOwn() {
   start();
   for (let i = 0; i < ANSWER_MAX_WAITING; i += 1) await add({ previewId: `p${i}`, publish: false });
   await addSolvedQuestion();
-  assert((await press(await openPreview(), "Send for review", amy)).content.includes(`${ANSWER_MAX_WAITING} suggestions waiting`), "a limit on waiting ones");
-  // A long list still fits
+  const sixth = await openPreview();
+  assert((await press(sixth, "Send for review", amy)).content.includes(`${ANSWER_MAX_WAITING} suggestions waiting`), "a limit on waiting ones");
+  Object.assign(saved(), { everApproved: true });
+  assert((await press(sixth, "Send for review", amy)).content.includes("Sent"), "ones staff are correcting don't count");
+  world.answers.docs.pop();
   assert(optionValues(await press(await openHub(), "Your suggestions", amy)).length === ANSWER_MAX_WAITING, "all listed");
 }
 

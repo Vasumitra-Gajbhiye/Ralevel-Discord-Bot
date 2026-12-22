@@ -25,9 +25,10 @@ const { notice } = require("../utils/helpMessages");
 
 // Previews being sent, so a double click does nothing.
 const sending = new Set();
-// Previews that were sent or cancelled. A click that was already on its way must
-// not change what they say.
-const finished = createBoundedSet(1000);
+// A click that was already on its way must not send a cancelled preview, or say
+// that nothing was sent. Sending one twice is safe: the database saves it once.
+const cancelled = createBoundedSet(1000);
+const sent = createBoundedSet(1000);
 
 const privately = (interaction, message) => interaction.reply({ ...message, ephemeral: true });
 
@@ -64,11 +65,11 @@ async function handleSend(interaction, target) {
   const { id } = interaction.message;
   // Before anything is saved, so an expired interaction never sends unseen.
   await interaction.deferUpdate();
-  if (sending.has(id) || finished.has(id)) return;
+  if (sending.has(id) || cancelled.has(id)) return;
   sending.add(id);
   try {
     const result = await sendAnswer(interaction, { ...target, scope: readScope(target) });
-    if (!result.embeds.length) finished.add(id);
+    if (!result.embeds.length) sent.add(id);
     await interaction.editReply(result);
   } finally {
     sending.delete(id);
@@ -77,8 +78,11 @@ async function handleSend(interaction, target) {
 
 async function handleCancel(interaction) {
   const { id } = interaction.message;
-  if (sending.has(id) || finished.has(id)) return interaction.deferUpdate();
-  finished.add(id);
+  if (sending.has(id)) return interaction.deferUpdate();
+  if (sent.has(id)) {
+    return interaction.update(notice("Closed. What you sent is in **Your suggestions**."));
+  }
+  cancelled.add(id);
   return interaction.update(notice("Cancelled. Nothing was sent."));
 }
 

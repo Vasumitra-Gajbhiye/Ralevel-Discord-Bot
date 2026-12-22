@@ -48,7 +48,13 @@ async function nominateAnswer({ guildId, previewId, nominatorId, origin, redditU
   // Changed text would be lost without a word if this counted as sent.
   if (existing) return isSameContent(existing, text) ? toSaved(existing) : { ok: false, problem: "alreadySent" };
 
-  const waiting = await CommunityAnswer.countDocuments({ guildId, nominatorId, status: { $in: WAITING } });
+  const waiting = await CommunityAnswer.countDocuments({
+    guildId,
+    nominatorId,
+    status: { $in: WAITING },
+    // Approved ones that staff are correcting aren't the helper's to finish
+    everApproved: false,
+  });
   if (waiting >= ANSWER_MAX_WAITING) return { ok: false, problem: "tooMany" };
 
   const { seq } = await Counter.findOneAndUpdate(

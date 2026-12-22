@@ -255,6 +255,7 @@ async function testPublishing() {
     site[PAGE] = response;
     const refused = await publish(AMY, answer);
     assert(refused.status === 400 && refused.error && !refused.error.includes("SECRET"), `refused: ${what}`);
+    if (what.endsWith("host")) assert(refused.error.includes("redirects"), "it says that the address redirects");
   }
   assert(fetched.every((f) => f.options.redirect === "manual" && f.options.signal && f.url === PAGE), "redirects are never followed");
   assert(answer.status === "approved" && !(await live()).length, "still waiting");

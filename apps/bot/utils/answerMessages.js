@@ -345,7 +345,7 @@ function buildPreview({ userId, origin, scope, draft, problem = null, now = new 
 
 function buildSent({ userId, answerNo }) {
   return notice(
-    `✅ **Sent for review** as #${answerNo}. Someone else checks it before anything is published. You can follow it in **Your suggestions**.`,
+    `✅ **Sent for review** as A${answerNo}. Someone else checks it before anything is published. You can follow it in **Your suggestions**.`,
     [row(button(`ans:mine:${userId}`, "Your suggestions"), hubButton(userId))],
   );
 }
@@ -368,7 +368,7 @@ function buildOwnList({ userId, answers, problem = null, now = new Date() }) {
       `ans:open:${userId}`,
       "Open one",
       answers.map((a) => ({
-        label: truncate(`#${a.answerNo} ${a.title}`, 100),
+        label: truncate(`A${a.answerNo} ${a.title}`, 100),
         description: describeState(a, now),
         value: String(a.answerNo),
       })),
@@ -387,7 +387,7 @@ function buildOwnAnswer({ userId, answer, now = new Date() }) {
   return {
     ...notice(
       [
-        `**#${answer.answerNo}** · ${describeState(answer, now)}`,
+        `**A${answer.answerNo}** · ${describeState(answer, now)}`,
         reason && `**Reason:** ${reason}`,
         isShown(answer, now) && answer.url ? `<${answer.url}>` : null,
         editable ? null : "-# Only reviewers can change it now.",

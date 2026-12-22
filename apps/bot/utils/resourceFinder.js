@@ -413,7 +413,8 @@ async function lookupResource({ query, board = null, level = null, userId, guild
 
   const chosen = await lookupById(query, context);
   if (chosen) {
-    countResource(RESOURCES.find((r) => r.id === query)?.course ?? null, ["searches"]);
+    const picked = [...RESOURCES, ...(await getPublishedAnswers(now))].find((r) => r.id === query);
+    countResource(picked?.course ?? null, ["searches"]);
     return chosen;
   }
 
