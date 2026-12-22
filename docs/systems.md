@@ -586,7 +586,7 @@ Call it again for every autocomplete, button, modal and delayed action. Pass the
 | 8 | Exam schedule isn't confirmed for today | `unavailable` / `schedule_unconfirmed` |
 | 9 | Nothing found | `unrestricted` / `none` |
 
-`displayReason` is safe for members. `reason` is for logs and tests only.
+`displayReason` is safe for members. `reason` is for staff: when a subject becomes `unavailable` the bot logs `[study] Can't confirm status of "<subject>": <reason>` once per change.
 
 **When a paper is active** (`ExamPaper.status`):
 

@@ -390,6 +390,7 @@ async function testRuleAndModmail() {
 
 async function main() {
   const originalFind = ExamPaper.find;
+  console.warn = () => {};
   require("../systems/commands")(client);
   require("../systems/study")(client);
   try {

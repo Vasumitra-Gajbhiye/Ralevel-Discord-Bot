@@ -32,6 +32,8 @@ const PAPER_CACHE_MS = 10_000;
 const PAPER_READ_TIMEOUT_MS = 2000;
 
 let paperCache = null;
+// subject ID -> last logged reason
+const loggedReasons = new Map();
 
 /* ================= SUBJECTS ================= */
 
@@ -183,6 +185,15 @@ async function evaluateSubject(subject, guild, now) {
   return [unrestricted, "none"];
 }
 
+/** Tell staff why a subject can't be confirmed, once per change rather than per request. */
+function logUnavailable(subject, state, reason) {
+  if (!subject) return;
+  const current = state === STUDY_STATES.unavailable ? reason : null;
+  if ((loggedReasons.get(subject.id) ?? null) === current) return;
+  loggedReasons.set(subject.id, current);
+  if (current) console.warn(`[study] Can't confirm status of "${subject.id}": ${current}`);
+}
+
 /**
  * Text that is safe to show members: no channel names, paper names, times or
  * hints about whether an exam or a moderator caused the restriction.
@@ -225,6 +236,7 @@ async function checkStudyAccess({ feature, subject: ref, guild, now = new Date()
   const [state, reason] = isStudyFeatureEnabled(feature)
     ? await evaluateSubject(subject, guild, now)
     : [STUDY_STATES.disabled, "feature_disabled"];
+  logUnavailable(subject, state, reason);
 
   return {
     state,

@@ -364,6 +364,23 @@ async function testCache() {
   assert(queries === 2, "the cache expires after 10s");
 }
 
+async function testUnavailableIsLogged() {
+  configure();
+  stubPapers([]);
+  await check("physics");
+  const before = warnings.length;
+  configure({ confirmed: "" });
+  await check("physics");
+  await check("physics");
+  assert(warnings.length === before + 1, "a reason is logged once, not per request");
+  assert(warnings[before].includes('"physics": schedule_unconfirmed'), "the log names the subject and reason");
+  configure();
+  await check("physics");
+  configure({ confirmed: "" });
+  await check("physics");
+  assert(warnings.length === before + 2, "and again if it comes back");
+}
+
 async function testDisplayIsMemberSafe() {
   configure();
   const seen = new Map();
@@ -387,8 +404,11 @@ async function testDisplayIsMemberSafe() {
   assert(seen.get("unmapped_paper").includes("can't confirm"), "unknown says it can't be confirmed");
 }
 
+const warnings = [];
+
 async function main() {
   const originalFind = ExamPaper.find;
+  console.warn = (...args) => warnings.push(args.join(" "));
   try {
     testConfigDefaults();
     testNormalize();
@@ -403,6 +423,7 @@ async function main() {
     await testUnavailable();
     await testReadFailures();
     await testCache();
+    await testUnavailableIsLogged();
     await testDisplayIsMemberSafe();
   } finally {
     ExamPaper.find = originalFind;
