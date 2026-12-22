@@ -4,6 +4,7 @@ import { requireAllowlistedAuth } from "@/lib/auth";
 import {
   addAccessEntry,
   ensureSeedAllowlist,
+  findAnswerReviewer,
   findReportReviewer,
   listAccessEntries,
   normalizeEmail,
@@ -24,11 +25,16 @@ export async function GET() {
 
   try {
     await ensureSeedAllowlist();
-    const [entries, reviewer] = await Promise.all([
+    const [entries, reportReviewer, answerReviewer] = await Promise.all([
       listAccessEntries(),
       findReportReviewer(authResult.email),
+      findAnswerReviewer(authResult.email),
     ]);
-    return NextResponse.json({ entries, canGrantReports: reviewer !== null });
+    return NextResponse.json({
+      entries,
+      canGrantReports: reportReviewer !== null,
+      canGrantAnswers: answerReviewer !== null,
+    });
   } catch (err) {
     console.error("[GET /api/access]", err);
     return NextResponse.json(

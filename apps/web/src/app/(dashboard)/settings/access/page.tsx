@@ -11,6 +11,8 @@ type AccessEntry = {
   email: string;
   name: string;
   canReviewReports: boolean;
+  canReviewAnswers: boolean;
+  discordUserId: string;
   createdAt: number;
 };
 
@@ -28,7 +30,9 @@ export default function AccessPage() {
   const [editingName, setEditingName] = useState("");
   const [savingName, setSavingName] = useState(false);
   const [canGrantReports, setCanGrantReports] = useState(false);
-  const [savingReportsId, setSavingReportsId] = useState<string | null>(null);
+  const [canGrantAnswers, setCanGrantAnswers] = useState(false);
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const [discordEdit, setDiscordEdit] = useState<{ id: string; value: string } | null>(null);
 
   const currentEmail =
     user?.primaryEmailAddress?.emailAddress?.toLowerCase() ?? null;
@@ -44,6 +48,7 @@ export default function AccessPage() {
       }
       setEntries(data.entries ?? []);
       setCanGrantReports(data.canGrantReports === true);
+      setCanGrantAnswers(data.canGrantAnswers === true);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load access list");
     } finally {
@@ -122,32 +127,49 @@ export default function AccessPage() {
     }
   }
 
-  async function toggleReports(entry: AccessEntry) {
-    const canReviewReports = !entry.canReviewReports;
-    setSavingReportsId(entry.id);
+  /** Change a tick or the Discord ID, which only someone with that tick may do. */
+  async function savePermission(
+    entry: AccessEntry,
+    change: Partial<Pick<AccessEntry, "canReviewReports" | "canReviewAnswers" | "discordUserId">>,
+    message: string,
+  ): Promise<boolean> {
+    setSavingId(entry.id);
     setStatus(null);
     setError(null);
     try {
       const res = await fetch(`/api/access/${entry.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ canReviewReports }),
+        body: JSON.stringify(change),
       });
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || "Failed to change report access");
+        throw new Error(data.error || "Failed to change access");
       }
       setEntries((current) =>
-        current.map((e) => (e.id === entry.id ? { ...e, canReviewReports } : e)),
+        current.map((e) => (e.id === entry.id ? { ...e, ...change } : e)),
       );
-      setStatus(
-        `${entry.name || entry.email} ${canReviewReports ? "can now" : "can no longer"} see private reports`,
-      );
+      setStatus(`${entry.name || entry.email} ${message}`);
+      return true;
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to change report access");
+      setError(e instanceof Error ? e.message : "Failed to change access");
+      return false;
     } finally {
-      setSavingReportsId(null);
+      setSavingId(null);
     }
+  }
+
+  async function saveDiscordId(entry: AccessEntry) {
+    const discordUserId = (discordEdit?.value ?? "").trim();
+    const saved =
+      discordUserId === entry.discordUserId ||
+      (await savePermission(
+        entry,
+        { discordUserId },
+        discordUserId ? "now has a Discord ID" : "no longer has a Discord ID",
+      ));
+    // What was typed stays if it couldn't be saved.
+    if (saved) setDiscordEdit(null);
   }
 
   async function confirmRemove() {
@@ -191,7 +213,9 @@ export default function AccessPage() {
           <p className="muted" style={{ margin: 0 }}>
             {entries.length} allowlisted {entries.length === 1 ? "person" : "people"}.
             Only these emails can access the dashboard. Private reports need the
-            Reports tick as well, which only someone who has it can give.
+            Reports tick as well, and reviewing community answers the Answers tick.
+            Only someone who has a tick can give it. To approve answers, a reviewer
+            also needs their Discord ID here, set by another reviewer.
           </p>
           <button
             type="button"
@@ -209,6 +233,8 @@ export default function AccessPage() {
                 <th>Name</th>
                 <th>Email</th>
                 <th>Reports</th>
+                <th>Answers</th>
+                <th>Discord ID</th>
                 <th>Added</th>
                 <th />
               </tr>
@@ -216,7 +242,7 @@ export default function AccessPage() {
             <tbody>
               {entries.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="muted" style={{ textAlign: "center" }}>
+                  <td colSpan={7} className="muted" style={{ textAlign: "center" }}>
                     No allowlisted people yet. Click &quot;Add person&quot; to get
                     started.
                   </td>
@@ -277,14 +303,91 @@ export default function AccessPage() {
                           type="checkbox"
                           aria-label={`${entry.name || entry.email} can see private reports`}
                           checked={entry.canReviewReports}
-                          disabled={!canGrantReports || savingReportsId !== null}
+                          disabled={!canGrantReports || savingId !== null}
                           title={
                             canGrantReports
                               ? "Can see and handle private reports"
                               : "Only someone with report access can change this"
                           }
-                          onChange={() => void toggleReports(entry)}
+                          onChange={() =>
+                            void savePermission(
+                              entry,
+                              { canReviewReports: !entry.canReviewReports },
+                              `${entry.canReviewReports ? "can no longer" : "can now"} see private reports`,
+                            )
+                          }
                         />
+                      </td>
+                      <td>
+                        <input
+                          type="checkbox"
+                          aria-label={`${entry.name || entry.email} can review community answers`}
+                          checked={entry.canReviewAnswers}
+                          disabled={!canGrantAnswers || savingId !== null}
+                          title={
+                            canGrantAnswers
+                              ? "Can review, publish and withdraw community answers"
+                              : "Only someone with answer access can change this"
+                          }
+                          onChange={() =>
+                            void savePermission(
+                              entry,
+                              { canReviewAnswers: !entry.canReviewAnswers },
+                              `${entry.canReviewAnswers ? "can no longer" : "can now"} review community answers`,
+                            )
+                          }
+                        />
+                      </td>
+                      <td>
+                        {discordEdit?.id === entry.id ? (
+                          <div className="row">
+                            <input
+                              className="input"
+                              inputMode="numeric"
+                              aria-label={`Discord ID of ${entry.name || entry.email}`}
+                              placeholder="17 to 20 digits"
+                              value={discordEdit.value}
+                              onChange={(e) =>
+                                setDiscordEdit({ id: entry.id, value: e.target.value })
+                              }
+                              disabled={savingId !== null}
+                              autoFocus
+                            />
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-primary"
+                              disabled={savingId !== null}
+                              onClick={() => void saveDiscordId(entry)}
+                            >
+                              {savingId === entry.id ? "Saving…" : "Save"}
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              disabled={savingId !== null}
+                              onClick={() => setDiscordEdit(null)}
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="row">
+                            <span className="mono">{entry.discordUserId || "—"}</span>
+                            {canGrantAnswers ? (
+                              <button
+                                type="button"
+                                className="btn btn-sm"
+                                disabled={isSelf || savingId !== null}
+                                title={isSelf ? "Another reviewer has to set yours" : undefined}
+                                onClick={() =>
+                                  setDiscordEdit({ id: entry.id, value: entry.discordUserId })
+                                }
+                              >
+                                Edit
+                              </button>
+                            ) : null}
+                          </div>
+                        )}
                       </td>
                       <td className="muted">
                         {new Date(entry.createdAt).toLocaleString()}
