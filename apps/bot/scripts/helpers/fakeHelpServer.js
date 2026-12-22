@@ -1,5 +1,5 @@
 /**
- * A pretend Discord server and database for the help queue tests. Interactions
+ * A pretend Discord server and database for the help queue and /study tests. Interactions
  * go through the real dispatcher and component handlers. Made-up IDs only.
  */
 const redisPath = require.resolve("../../redis");
@@ -46,6 +46,9 @@ function configure({
   enabled = true,
   resources = true,
   answers = false,
+  // Other study features to turn on, e.g. { results: true }
+  features = {},
+  withdrawn = [],
   channels = [PHYSICS, SHARED],
   roles = {},
   ephemeral = {},
@@ -78,7 +81,8 @@ function configure({
       ],
     },
     study: {
-      features: { helpQueue: enabled, resources, answers },
+      features: { helpQueue: enabled, resources, answers, ...features },
+      withdrawnResources: withdrawn,
       scheduleConfirmedUntil: new Date(Date.now() + 24 * HOUR).toISOString().slice(0, 10),
       helpChannelIds: channels,
       helpStaffRoleKeys: staff,
@@ -297,8 +301,9 @@ let nextReply = 1;
  * Send an interaction and return what the member sees: a private message, a form,
  * or null when nothing changed.
  * @param {"command" | "context" | "button" | "menu" | "modal"} kind
+ * @param {boolean} [props.mayBePublic]  for commands whose visibility is a dashboard setting
  */
-async function interact(kind, { user = STUDENT, roles = [], on = null, fail = {}, ...props }) {
+async function interact(kind, { user = STUDENT, roles = [], on = null, fail = {}, mayBePublic = false, ...props }) {
   const calls = [];
   const record = (method) => async (payload) => {
     if (fail[method]) throw fail[method];
@@ -331,7 +336,7 @@ async function interact(kind, { user = STUDENT, roles = [], on = null, fail = {}
   await emit("interactionCreate", interaction);
 
   assert(
-    calls.every(({ method, payload }) => !["reply", "deferReply", "followUp"].includes(method) || payload.ephemeral === true),
+    mayBePublic || calls.every(({ method, payload }) => !["reply", "deferReply", "followUp"].includes(method) || payload.ephemeral === true),
     `every new reply is private: ${JSON.stringify(calls)}`,
   );
   const last = calls[calls.length - 1];
@@ -341,7 +346,7 @@ async function interact(kind, { user = STUDENT, roles = [], on = null, fail = {}
     const inputs = form.components.flatMap((r) => r.components);
     return { form: form.custom_id, title: form.title, inputs, on };
   }
-  return view(last.payload, on?.id);
+  return { ...view(last.payload, on?.id), isPrivate: calls[0].payload.ephemeral === true };
 }
 
 /** A message as the member sees it, checked against Discord's limits. */

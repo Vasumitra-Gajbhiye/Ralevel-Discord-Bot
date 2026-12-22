@@ -1,6 +1,6 @@
 /**
- * Handles the menus and buttons shown by /study status, /study element,
- * /study formula and /resource. All state is in the custom ID and the selected
+ * Handles the menus and buttons shown by /study status, element, formula and
+ * results and /resource. All state is in the custom ID and the selected
  * value, so they keep working after a restart. Each lookup checks the feature
  * and restrictions again.
  */
@@ -13,6 +13,11 @@ const {
   answerFeedback,
   lookupResourceChoice,
 } = require("../utils/resourceFinder");
+const {
+  RESULTS_MENU_PREFIX,
+  RESULTS_SETTING_KEY,
+  lookupResultsChoice,
+} = require("../utils/resultsGuide");
 const { canUseCommand, checkStudyAccess } = require("../utils/studyPolicy");
 const { lookupElement } = require("../utils/studyElements");
 const { lookupFormula } = require("../utils/studyFormulas");
@@ -58,6 +63,16 @@ const MENUS = [
     settingKey: RESOURCE_SETTING_KEY,
     buildResult: (interaction) =>
       lookupResourceChoice({
+        value: interaction.values[0],
+        userId: interaction.user.id,
+        guild: interaction.guild,
+      }),
+  },
+  {
+    prefix: RESULTS_MENU_PREFIX,
+    settingKey: RESULTS_SETTING_KEY,
+    buildResult: (interaction) =>
+      lookupResultsChoice({
         value: interaction.values[0],
         userId: interaction.user.id,
         guild: interaction.guild,
@@ -129,7 +144,8 @@ function studySystem(client) {
     try {
       await handleComponent(interaction, component);
     } catch (err) {
-      console.error(`[study] ${component.prefix} failed:`, err);
+      // Not the whole error: Discord's include the message that was sent.
+      console.error(`[study] ${component.prefix} failed:`, err?.stack ?? err);
       const failure = {
         content: "❌ I couldn't look that up. Please try again.",
         ephemeral: true,

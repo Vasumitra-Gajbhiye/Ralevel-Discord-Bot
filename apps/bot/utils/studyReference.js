@@ -1,9 +1,10 @@
 /**
- * What /study table, element and formula and /resource share: search text and
- * course names, the restriction check for a course and the plain-text and menu
- * replies.
+ * What /study table, element, formula and results and /resource share: search
+ * text and course names, the restriction check for a course, how long ago a link
+ * was checked and the plain-text and menu replies.
  */
 const { ActionRowBuilder, StringSelectMenuBuilder } = require("discord.js");
+const { isResourceStale } = require("@ralevel/shared/resourceCatalogue");
 const { STUDY_COURSES } = require("@ralevel/shared/studySources");
 const { checkStudyAccess, findStudySubject, STUDY_STATES } = require("./studyPolicy");
 const { REGULATIONS_URL } = require("../systems/ruleSync");
@@ -67,6 +68,24 @@ function buildBlockedMessage(decision, hidden = "reference cards") {
   );
 }
 
+/** "22 Dec 2026" from "2026-12-22" */
+function formatDay(day) {
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+/** When a link was last opened and read, with a warning once that is too long ago. */
+function checkedText(link, now) {
+  const date = formatDay(link.verifiedOn);
+  return isResourceStale(link, now)
+    ? `⚠️ Link last checked ${date}, so it may have changed`
+    : `Link checked ${date}`;
+}
+
 /** Ask the member to choose. `options` are select menu options. */
 function buildReferenceMenu({ prefix, userId, content, placeholder, options }) {
   return {
@@ -96,6 +115,8 @@ module.exports = {
   courseLabel,
   findCourseSubject,
   checkCourseAccess,
+  formatDay,
+  checkedText,
   buildNotice,
   buildDisabledMessage,
   buildBlockedMessage,

@@ -2440,6 +2440,64 @@
                 "required": false
               }
             ]
+          },
+          {
+            "type": 1,
+            "name": "results",
+            "description": "Find official grade thresholds or the raw mark and UMS converter",
+            "options": [
+              {
+                "autocomplete": true,
+                "type": 3,
+                "name": "subject",
+                "description": "Subject name or code, e.g. Physics, 9702 or YPH11",
+                "required": true,
+                "max_length": 100
+              },
+              {
+                "type": 3,
+                "choices": [
+                  {
+                    "name": "Cambridge International AS & A Level",
+                    "value": "cambridge"
+                  },
+                  {
+                    "name": "Pearson Edexcel International A Level",
+                    "value": "pearson-ial"
+                  },
+                  {
+                    "name": "AQA A Level (UK)",
+                    "value": "aqa"
+                  },
+                  {
+                    "name": "OCR A Level (UK)",
+                    "value": "ocr"
+                  },
+                  {
+                    "name": "Pearson Edexcel A Level (UK)",
+                    "value": "pearson-uk"
+                  }
+                ],
+                "name": "qualification",
+                "description": "Which A Level you take",
+                "required": false
+              },
+              {
+                "autocomplete": true,
+                "type": 3,
+                "name": "series",
+                "description": "When you sat the exams, e.g. June 2026",
+                "required": false,
+                "max_length": 50
+              },
+              {
+                "type": 3,
+                "name": "papers",
+                "description": "Cambridge only: your paper codes, e.g. 11 21 31 41 51",
+                "required": false,
+                "max_length": 100
+              }
+            ]
           }
         ],
         "name": "study",
@@ -2450,7 +2508,8 @@
         "study status",
         "study table",
         "study element",
-        "study formula"
+        "study formula",
+        "study results"
       ]
     },
     {
