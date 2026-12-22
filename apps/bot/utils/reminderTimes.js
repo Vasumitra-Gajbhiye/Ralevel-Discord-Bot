@@ -1,8 +1,11 @@
 /**
- * Dates, clock times and time zones for exam reminders, with Node's built-in Intl.
- * Nothing here guesses: a short name like "IST", a clock time that doesn't exist and
- * one that happens twice are all handed back to the member.
+ * Dates, clock times and time zones for exam reminders. Intl knows the zones' names,
+ * but their clocks come from moment-timezone: Node's own data can be a year behind.
+ * Nothing here guesses: a short name like "IST", a clock time that doesn't exist, one
+ * that happens twice and a zone with outdated data are all handed back to the member.
  */
+const moment = require("moment-timezone");
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 const REGIONS =
   /^(?:africa|america|antarctica|arctic|asia|atlantic|australia|europe|indian|pacific)\//;
@@ -17,6 +20,29 @@ const CURRENT_NAMES = {
   "Asia/Saigon": "Asia/Ho_Chi_Minh",
   "Europe/Kiev": "Europe/Kyiv",
 };
+
+// The IANA release each zone's current rules came with. Data from before it is wrong.
+const RULES_SINCE = {
+  "Europe/Chisinau": "2026a",
+  "Europe/Tiraspol": "2026a",
+  "America/Vancouver": "2026b",
+  "Africa/Casablanca": "2026c",
+  "Africa/El_Aaiun": "2026c",
+  "America/Edmonton": "2026c",
+  "America/Yellowknife": "2026c",
+  "America/Inuvik": "2026d",
+  "America/Rainy_River": "2026e",
+  "America/Winnipeg": "2026e",
+  "America/Havana": "2026f",
+};
+// The list above only covers changes after this release.
+const OLDEST_RELEASE = "2025b";
+
+/** Whether the data is missing or too old for a zone. Releases sort as text. */
+function isOutdated(zone) {
+  const release = moment.tz.dataVersion ?? "";
+  return release < (RULES_SINCE[zone] ?? OLDEST_RELEASE) || !moment.tz.zone(zone);
+}
 
 /** The zone as Intl knows it, or null. */
 function readZone(name) {
@@ -42,17 +68,17 @@ const ZONES = [
 const ZONE_BY_KEY = new Map(ZONES.map((zone) => [zone.toLowerCase(), zone]));
 
 /**
- * An exact IANA zone, or the zones that could be meant by a city name.
- * @returns {{ zone: string | null, suggestions: string[] }}
+ * An exact IANA zone, or the zones that could be meant by a city name. `outdated` is
+ * a real zone that can't be used, because its data is too old.
+ * @returns {{ zone: string | null, suggestions: string[], outdated?: string }}
  */
 function findTimeZone(text) {
   const key = String(text ?? "").trim().toLowerCase().replace(/\s*\/\s*/g, "/").replace(/\s+/g, "_");
   if (REGIONS.test(key)) {
-    const known = ZONE_BY_KEY.get(key);
-    if (known) return { zone: known, suggestions: [] };
-    // An older name for the same place
-    const resolved = readZone(key);
-    if (resolved) return { zone: currentName(resolved), suggestions: [] };
+    // Intl also knows older names for the same place.
+    const zone = ZONE_BY_KEY.get(key) ?? currentName(readZone(key));
+    if (zone && isOutdated(zone)) return { zone: null, suggestions: [], outdated: zone };
+    if (zone) return { zone, suggestions: [] };
   }
   const city = key.split("/").pop();
   // Two or three letters are far more likely an abbreviation than a city.
@@ -65,29 +91,11 @@ function findTimeZone(text) {
 
 const pad = (n, length = 2) => String(n).padStart(length, "0");
 
-/** What the clock says in a zone, as numbers. */
-function readClock(ms, timeZone) {
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone,
-    calendar: "gregory",
-    numberingSystem: "latn",
-    hourCycle: "h23",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  }).formatToParts(ms);
-  return Object.fromEntries(parts.map(({ type, value }) => [type, Number(value)]));
-}
-
 /** How far ahead of UTC a zone is at a moment. */
-function getOffsetMs(ms, timeZone) {
-  const c = readClock(ms, timeZone);
-  const whole = Math.floor(ms / 1000) * 1000;
-  return Date.UTC(c.year, c.month - 1, c.day, c.hour, c.minute, c.second) - whole;
-}
+const getOffsetMs = (ms, timeZone) => -moment.tz.zone(timeZone).utcOffset(ms) * 60_000;
+
+/** The local time in a zone, written as if it were UTC. */
+const toClock = (ms, timeZone) => new Date(ms + getOffsetMs(ms, timeZone));
 
 /**
  * The moments when a zone's clock shows this local time: one normally, none when
@@ -132,23 +140,20 @@ function formatOffset(date, timeZone) {
 
 /** { date: "2027-05-12", time: "09:00" }, as the form takes them */
 function toFormValues(date, timeZone) {
-  const c = readClock(date.getTime(), timeZone);
-  return {
-    date: `${c.year}-${pad(c.month)}-${pad(c.day)}`,
-    time: `${pad(c.hour)}:${pad(c.minute)}`,
-  };
+  const clock = toClock(date.getTime(), timeZone).toISOString();
+  return { date: clock.slice(0, 10), time: clock.slice(11, 16) };
 }
 
 /** "Wednesday 12 May 2027, 09:00" */
 function formatLocal(date, timeZone) {
   const day = new Intl.DateTimeFormat("en-GB", {
-    timeZone,
+    timeZone: "UTC",
     weekday: "long",
     day: "numeric",
     month: "long",
     year: "numeric",
   })
-    .format(date)
+    .format(toClock(date.getTime(), timeZone))
     .replace(",", "");
   return `${day}, ${toFormValues(date, timeZone).time}`;
 }
