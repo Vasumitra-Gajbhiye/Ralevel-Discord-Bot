@@ -56,6 +56,22 @@ The expected behaviour depends on the test catalogue. Include both a published r
 | Five people report one message | One staff case, five private acknowledgements, no public accusation and no cross-reporter visibility. |
 | A student clears saved study data while a reminder is queued | Pending delivery is cancelled, status reflects deletion and a restart cannot restore the reminder. |
 
+## Moderation and activity checks
+
+Use these independent scenarios for the [Points](claude-build-plan.md#phase-points), [XP](claude-build-plan.md#phase-xp) and [Rooms](claude-build-plan.md#phase-rooms) phases. Use stubs for bans, role changes and deletions. Keep all test weights out of saved settings.
+
+| Scenario | Required evidence |
+| --- | --- |
+| Replay an old guild configuration with the timeout split off | Identical enabled state, weights, threshold, notices, expiry dates and appeal settings. No action on configuration load |
+| Issue a formal warning and two timeouts across the configured duration boundary | Each qualifying action appears once. The staff response, member notice and ledger agree. A verbal warning adds zero |
+| Two simultaneous infractions cross the threshold | Correct active total, one confirmed ban outcome or a visible failure, no second ban on replay |
+| Undo a timeout twice, expire a warning and unban a member | Original amounts reversed at most once. Audit rows survive. An unban resets active penalties for that member. XP and reputation never change |
+| Chat across channels during a cooldown, then reach the daily cap | Message totals remain accurate. Duplicate events earn nothing. Booster credit applies only to eligible events. Penalties stay unchanged |
+| Move between ranks 10–15 and back | Confirmed XP determines perks. Only the permitted channels allow previews and slowmode bypass. A colour swap keeps unrelated roles intact |
+| A rank 15 booster loses their boost | The same text and voice pair remains. Confirm the converse too. Loss of both grants triggers cleanup of owned rooms only. Staff retain access while rooms exist |
+
+**Engagement test** · Compare two matched weeks before and after the XP pilot, avoiding exam-week distortions. Track the share of eligible contributors who return on another day, the share that open **Perks**, time to first unlock, and spam reports per 1,000 messages. Use aggregate counts and disclose sample sizes. If message volume rises without more returning contributors, revisit the incentives. If spam rises, review earning controls before expanding. Pause for any incorrect penalty, unauthorised access or unintended room removal.
+
 ## Scorecard and decisions
 
 These are proposed thresholds to agree before launch. They are not measured rates. Compare like weekdays and exam periods. Show each subject separately so Physics volume cannot hide weak Economics coverage.
