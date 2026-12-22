@@ -65,9 +65,17 @@
       "types": "./src/formulaCards.d.ts",
       "default": "./src/formulaCards.js"
     },
+    "./officialLinks": {
+      "types": "./src/officialLinks.d.ts",
+      "default": "./src/officialLinks.js"
+    },
     "./resourceCatalogue": {
       "types": "./src/resourceCatalogue.d.ts",
       "default": "./src/resourceCatalogue.js"
+    },
+    "./resultsSubjects": {
+      "types": "./src/resultsSubjects.d.ts",
+      "default": "./src/resultsSubjects.js"
     },
     "./studySources": {
       "types": "./src/studySources.d.ts",

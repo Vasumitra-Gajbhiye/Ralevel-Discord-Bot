@@ -1,7 +1,7 @@
 /**
  * Study tools settings (GuildConfig.study): one switch per feature group, the
  * date the exam schedule is confirmed up to, the approved formula cards, the
- * withdrawn /resource links, the staff channel for private reports, and the
+ * withdrawn study links, the staff channel for private reports, and the
  * channels and staff roles of the help queue.
  * Shared by the bot, the models and the dashboard, so keep this file free of
  * Mongoose.
@@ -64,8 +64,9 @@ const STUDY_FEATURES = [
   {
     id: "results",
     label: "Results guide",
-    description: "Official grade threshold and results links.",
-    available: false,
+    description:
+      "/study results: official grade thresholds and mark converters for a subject and series.",
+    available: true,
   },
   {
     id: "timetable",
@@ -88,7 +89,7 @@ const MAX_CONFIRM_DAYS = 366;
 // "<card ID>:<revision>", see getCardApprovalKey in @ralevel/shared/formulaCards
 const CARD_APPROVAL_RE = /^[a-z0-9-]{1,60}:[0-9a-f]{8}$/;
 const MAX_CARD_APPROVALS = 500;
-// Resource.id in @ralevel/shared/resourceCatalogue
+// Resource.id in @ralevel/shared/resourceCatalogue or OfficialLink.id in officialLinks
 const RESOURCE_ID_RE = /^[a-z0-9-]{1,60}$/;
 const MAX_WITHDRAWN = 500;
 const CHANNEL_ID_RE = /^\d{17,20}$/;
