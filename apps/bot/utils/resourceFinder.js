@@ -67,6 +67,8 @@ const LEVELS = [
   { name: "A Level only (A2)", value: "A2" },
 ];
 
+/** No board picked counts as covered. */
+const isCoveredBoard = (board) => !board || board === "cambridge";
 const levelLabel = (level) => LEVELS.find((l) => l.value === level).name;
 
 /* ================= ACCESS ================= */
@@ -95,9 +97,9 @@ const buildHiddenMessage = (decision) => buildBlockedMessage(decision, "study li
 /** Autocomplete choices, only for courses that aren't restricted. */
 async function resourceChoices({ query, board, level, guild }) {
   if (!isStudyFeatureEnabled(RESOURCE_FEATURE)) return [];
-  if (board && board !== "cambridge") return [];
+  if (!isCoveredBoard(board)) return [];
 
-  const request = parseResourceQuery(query, { level });
+  const request = parseResourceQuery(query, { level, board });
   const found = suggestResources(request, await loadActiveResources());
   const access = await checkCourses(found.map((r) => r.course), guild);
   const seen = new Set();
@@ -171,11 +173,10 @@ function buildResourceMessage({ best, alternatives = [], heading = "Also useful"
   };
 }
 
-function buildUnsupportedMessage({ board, unsupported, query }) {
+function buildUnsupportedMessage({ board, unsupported, edexcel }) {
   const covered = `I only have checked links for Cambridge ${RESOURCE_COURSES.map(courseLabel).join(", ")} so far.`;
-  const edexcel = /\b(?:edexcel|pearson|ial)\b/i.test(query) || board?.startsWith("edexcel");
   const lines = [covered];
-  if (edexcel) {
+  if (edexcel || board?.startsWith("edexcel")) {
     lines.push(
       "Edexcel has two different A Levels, International (IAL) and UK (GCE), with different papers. Check which one you take before using a paper or mark scheme.",
     );
@@ -406,11 +407,11 @@ async function lookupResource({ query, board = null, level = null, userId, guild
     return chosen;
   }
 
-  const request = parseResourceQuery(query, { level });
-  if (request.unsupported || (board && board !== "cambridge")) {
+  const request = parseResourceQuery(query, { level, board });
+  if (request.unsupported || !isCoveredBoard(board)) {
     countResource(null, ["searches", "noMatch"]);
     countTopicGap(OTHER_TOPIC, "searches");
-    return buildUnsupportedMessage({ board, unsupported: request.unsupported, query });
+    return buildUnsupportedMessage({ board, ...request });
   }
   if (isEmptyRequest(request)) {
     countResource(null, ["searches", "noMatch"]);

@@ -401,6 +401,27 @@ function testSearch() {
     "edexcel physics waves": "unsupported board",
     "IAL physics P1": "unsupported board",
     "igcse physics": "unsupported board",
+    "physics wph11 june 2023 ms": "unsupported board",
+    "WPH11/01 ms": "unsupported board",
+    "WPH11_01_que physics": "unsupported board",
+    "physics wph1101": "unsupported board",
+    "physics wph 11 june 2023 ms": "unsupported board",
+    "physics YPH11": "unsupported board",
+    "9PH0 physics paper 2": "unsupported board",
+    "physics 9ph0/02": "unsupported board",
+    "8PH0 physics": "unsupported board",
+    "4PH1 physics paper 1": "unsupported board",
+    "9EC0 economics paper 1 june 2024 ms": "unsupported board",
+    "h556 physics paper 1": "unsupported board",
+    "physics H556/01": "unsupported board",
+    "H432 chemistry": "unsupported board",
+    "International A Level physics": "unsupported board",
+    "physics international A-levels paper 1": "unsupported board",
+    "cambridge WPH11": "unsupported board",
+    // Cambridge's A Levels are international too
+    "cambridge international a level physics": "result 9702-as-notes ~topic",
+    "9702 international a level": "result 9702-as-notes ~topic",
+    "international as & a level physics": "result 9702-as-notes ~topic",
     "maths P1": "unsupported subject",
     "9709 differentiation": "unsupported subject",
     "further maths": "unsupported subject",
@@ -413,6 +434,10 @@ function testSearch() {
     assert(actual === expected, `"${query}" should give "${expected}", got "${actual}"`);
   }
 
+  assert(
+    outcomeOf("international a level physics", { board: "cambridge" }) === "result 9702-as-notes ~topic",
+    "the board option settles which international A Level is meant",
+  );
   assert(outcomeOf("physics waves", { level: "A2" }).endsWith("~level"), "the level option is applied");
   assert(
     outcomeOf("9702 syllabus", {}, active, new Date("2027-12-02")) === "result cambridge-9702-2028",
@@ -515,6 +540,20 @@ async function testUnsupported() {
   const option = await find("physics waves", { board: "edexcel-uk" });
   assert(option.content.includes("UK (GCE)") && !option.embed, "the board option is respected");
   assert((await find("9702 waves", { board: "aqa" })).content.includes("won't guess"), "other boards aren't guessed");
+  for (const query of [
+    "physics wph11 june 2023 ms",
+    "WPH11/01 ms",
+    "WPH11_01_ms",
+    "9PH0 physics paper 2",
+    "9EC0 economics paper 1 june 2024 ms",
+    "International A Level physics",
+  ]) {
+    const reply = await find(query);
+    assert(reply.content.includes("Edexcel has two different A Levels"), `"${query}" is Edexcel`);
+    assert(!reply.options && !reply.embed, `"${query}" offers no Cambridge link`);
+  }
+  const ocr = await find("h556 physics paper 1");
+  assert(ocr.content.includes("won't guess") && !ocr.options && !ocr.embed, "OCR codes aren't Cambridge");
   assert((await find("maths p1")).content.includes("Physics 9702"), "says what is covered");
   assert((await find("zzzz")).content.includes("couldn't match"), "a miss is honest");
   assert((await find("9702 waves", { board: "cambridge" })).embed, "Cambridge works");
@@ -740,7 +779,9 @@ async function testAutocomplete() {
   assert((await values("")).length > 5, "suggests course pages before typing");
   assert((await values("waves", { level: "A2" })).length === 0, "level filter");
   assert((await values("waves", { board: "aqa" })).length === 0, "board filter");
-  assert((await values("edexcel waves")).length === 0, "no Cambridge suggestions for other boards");
+  for (const query of ["edexcel waves", "physics wph11", "9PH0 physics", "h556 physics", "international a level physics"]) {
+    assert((await values(query)).length === 0, `no Cambridge suggestions for "${query}"`);
+  }
   assert((await autocomplete("diffraction"))[0].name === "8.2 Diffraction · Notes · Physics 9702 · AS Level", "labels");
 }
 
