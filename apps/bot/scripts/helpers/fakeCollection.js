@@ -190,6 +190,8 @@ function fakeCollection(model, { unique = [] } = {}) {
     deleteOne: (filter) => step("deleteOne", () => remove(find(filter).slice(0, 1))),
     deleteMany: (filter) => step("deleteMany", () => remove(find(filter))),
     exists: (filter) => step("exists", () => (find(filter)[0] ? { _id: find(filter)[0]._id } : null)),
+    distinct: (path, filter) =>
+      step("distinct", () => [...new Set(find(filter).map((doc) => get(doc, path)))]),
     countDocuments: (filter) => step("countDocuments", () => find(filter).length),
     find: (filter) => query("find", () => find(filter)),
     findOne: (filter) => query("findOne", () => find(filter)[0] ?? null),

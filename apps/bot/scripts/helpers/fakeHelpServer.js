@@ -160,6 +160,7 @@ function makeThread(parent, name) {
     },
     edit: async (changes) => {
       await call("thread.edit", thread);
+      assert(!thread.archived || changes.archived === false, "archived threads can't be changed");
       return Object.assign(thread, changes);
     },
     delete: async () => {
