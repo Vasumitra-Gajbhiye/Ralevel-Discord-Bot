@@ -277,6 +277,8 @@ const GuildConfigSchema = new mongoose.Schema(
       ),
       // YYYY-MM-DD (UTC, inclusive); empty = exam schedule not confirmed
       scheduleConfirmedUntil: { type: String, default: "" },
+      // "<card ID>:<revision>" of formula cards members may see
+      approvedCards: { type: [String], default: [] },
     },
     qotd: {
       reminderTemplate: {

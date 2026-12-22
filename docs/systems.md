@@ -619,6 +619,51 @@ Call it again for every autocomplete, button, modal and delayed action. Pass the
 
 ---
 
+## 18. Reference cards
+
+**Files:** `utils/studyReference.js` (shared checks and replies), `utils/studyElements.js`, `utils/studyFormulas.js`, `systems/study.js` (menus), and the data in `packages/shared/src/`: `elements.js`, `formulaCards.js`, `studySources.js`
+
+**Purpose:** `/study table`, `/study element` and `/study formula`. All data is checked in, so a lookup never calls another website.
+
+**To enable:**
+
+1. Set up Chemistry (9701) and Physics (9702) in **Settings → Exam subjects**. The bot looks for the syllabus code first, then a subject with exactly that name
+2. In **Settings → Study tools**, set the exam schedule date. Without it, cards stay hidden because the bot can't confirm the subject is unrestricted
+3. Have a subject reviewer check each formula card against its linked source, then tick it under **Formula cards**
+4. Turn on **Reference cards** and save
+
+**To disable:** turn off **Reference cards**, or untick one formula card to withdraw it. Both take effect within about 15 seconds, including for menus that are already open. Cards already sent stay in the chat.
+
+**Restrictions:** the periodic table and elements follow Chemistry 9701. Each formula follows its own course. Every command, autocomplete request and menu choice calls `checkStudyAccess` again.
+
+**Formula card approval** (GuildConfig `study.approvedCards`): stored as `<card ID>:<revision>`, where the revision is a fingerprint of the card's text and source links. Any edit to a card changes it, so the card is hidden until it is approved again. No cards are approved by default, and the bot never lists or hints at unapproved ones.
+
+**Data sources** (last checked 2026-12-22):
+
+| Data | Source |
+|---|---|
+| Names, symbols, atomic weights | [CIAAW Abridged Standard Atomic Weights 2024](https://www.ciaaw.org/abridged-atomic-weights.htm), © CIAAW/IUPAC 2024. [Free for educational use](https://www.ciaaw.org/impressum.htm) with the source, © and year shown, so keep the credit on the card |
+| Period and group | Periodic Table in the 9701 syllabus (page 91), cross-checked with the [RSC table](https://periodic-table.rsc.org/) |
+| Formulas | Cambridge [9701](https://www.cambridgeinternational.org/programmes-and-qualifications/cambridge-international-as-and-a-level-chemistry-9701/) and [9702](https://www.cambridgeinternational.org/programmes-and-qualifications/cambridge-international-as-and-a-level-physics-9702/) syllabuses for 2025–2027 and 2028–2030 |
+
+**Known gaps:**
+
+- 34 elements have no relative atomic mass because CIAAW gives no standard value for them.
+- 31 elements have no group: hydrogen, the lanthanoids and the actinoids.
+- Cambridge's update notices say the 2028–2030 syllabuses are at version 2 (October 2026), with only a web link changed. The PDFs linked from the subject pages are still version 1 (September 2025), so that is the edition recorded.
+
+**To add or edit a formula card:**
+
+1. Edit `FORMULA_CARDS` in `packages/shared/src/formulaCards.js`. Check the page number in every syllabus listed in `sources`
+2. Run `npm run verify:study-reference`. It rejects missing fields, reused aliases, long text and links to the wrong course
+3. After the release, have the card reviewed and approved in the dashboard
+
+When Cambridge publishes a new syllabus, add it to `STUDY_SOURCES` and update `verifiedOn` after opening the links signed out.
+
+**Verification:** `npm run verify:study-reference` (offline)
+
+---
+
 ## 12. Task display board
 
 **File:** `utils/taskDisplay.js`

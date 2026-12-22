@@ -200,7 +200,7 @@ function testRegistration() {
     JSON.stringify(saved?.payload) === JSON.stringify(study.payload),
     "catalogue matches the command (run export-command-catalog)",
   );
-  assert(saved.subcommandSettings.join() === "study status", "settings are stored per subcommand");
+  assert(saved.subcommandSettings.includes("study status"), "settings are stored per subcommand");
   assert(DEFAULT_COMMAND_EPHEMERAL["study status"] === true, "private by default");
   assert(DEFAULT_COMMAND_PERMISSIONS["study status"].length === 0, "open to everyone by default");
 }

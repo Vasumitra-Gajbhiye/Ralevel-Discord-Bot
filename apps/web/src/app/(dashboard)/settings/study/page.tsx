@@ -8,6 +8,7 @@ import { PageHeader, RestartBanner } from "@/components/PageHeader";
 import { SaveActions } from "@/components/SaveActions";
 import { useGuildConfig, type GuildConfigData } from "@/lib/useGuildConfig";
 import { isDraftDirty, useUnsavedChanges } from "@/lib/unsaved-changes";
+import { FormulaCardReview } from "./FormulaCardReview";
 
 function normalizeDraft(config: GuildConfigData | null): StudyConfig | null {
   if (!config) return null;
@@ -16,6 +17,7 @@ function normalizeDraft(config: GuildConfigData | null): StudyConfig | null {
       STUDY_FEATURES.map(({ id }) => [id, config.study?.features?.[id] === true]),
     ),
     scheduleConfirmedUntil: config.study?.scheduleConfirmedUntil ?? "",
+    approvedCards: config.study?.approvedCards ?? [],
   };
 }
 
@@ -55,7 +57,7 @@ export default function StudySettingsPage() {
     <>
       <PageHeader
         title="Study tools"
-        description="Turn study features on or off, and confirm the exam schedule they rely on."
+        description="Turn study features on or off, confirm the exam schedule they rely on and approve formula cards."
       />
       <RestartBanner />
       {error ? <p className="status err">{error}</p> : null}
@@ -129,8 +131,8 @@ export default function StudySettingsPage() {
           {confirmed ? null : (
             <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--warn-text)" }}>
               ⚠ {current.scheduleConfirmedUntil ? "This date has passed" : "No date is set"}
-              , so subjects without an active lock show as “can’t confirm” and later
-              study features won’t show their content.
+              , so subjects without an active lock show as “can’t confirm” and
+              reference cards stay hidden.
             </p>
           )}
         </div>
@@ -149,6 +151,11 @@ export default function StudySettingsPage() {
             </p>
           ) : null}
         </div>
+
+        <FormulaCardReview
+          approvedCards={current.approvedCards}
+          onChange={(approvedCards) => setDraft({ ...current, approvedCards })}
+        />
 
         <SaveActions
           saveBarRef={saveBarRef}

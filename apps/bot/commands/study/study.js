@@ -5,5 +5,5 @@ module.exports = buildSubcommandCommand(
   new SlashCommandBuilder()
     .setName("study")
     .setDescription("Study tools for A Level subjects"),
-  [require("./status")],
+  [require("./status"), require("./table"), require("./element"), require("./formula")],
 );

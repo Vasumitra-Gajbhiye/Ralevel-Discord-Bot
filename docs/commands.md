@@ -824,15 +824,20 @@ Give Rep never reads the message text, so the `/privacy message-content` opt-out
 | **File** | `commands/study/study.js` (routes to the files below) |
 | **Discord permissions** | None |
 | **Role access** | Set per subcommand; public by default |
-| **Dependencies** | `utils/studyPolicy.js`, `utils/studyStatus.js`, `systems/study.js`, `systems/ruleSync.js` |
+| **Dependencies** | `utils/studyPolicy.js`, `utils/studyStatus.js`, `utils/studyReference.js`, `utils/studyElements.js`, `utils/studyFormulas.js`, `systems/study.js`, `systems/ruleSync.js` |
 
 | Subcommand | File | Description |
 |---|---|---|
 | `/study status` | `status.js` | Check whether a subject can be discussed right now. Private by default |
+| `/study table` | `table.js` | Link to the interactive RSC periodic table. Private by default |
+| `/study element` | `element.js` | Look up one of the 118 elements. Private by default |
+| `/study formula` | `formula.js` | Look up a formula, its symbols, units and source. Private by default |
 
-**Off by default.** Turn it on under **Settings → Study tools**. Until then it replies that the feature isn't on, with a link to the rules.
+**Off by default.** Turn on **Discussion status** and **Reference cards** under **Settings → Study tools**. Until then the commands reply that the feature isn't on. Menus belong to the member who ran the command and keep working after a bot restart.
 
-- **`subject`** (optional, autocomplete by name or syllabus code) — defaults to the subject mapped to the current channel. Threads and forum posts use their parent channel. If the channel has no subject or several, or the input matches nothing, a menu asks which one. The menu keeps working after a bot restart.
+#### `/study status`
+
+- **`subject`** (optional, autocomplete by name or syllabus code) — defaults to the subject mapped to the current channel. Threads and forum posts use their parent channel. If the channel has no subject or several, or the input matches nothing, a menu asks which one.
 - The answer is one of:
 
 | Result | Meaning |
@@ -845,6 +850,25 @@ Give Rep never reads the message text, so the `/privacy message-content` opt-out
 - `/lock-status` is still the staff view of locked channels.
 
 See [Study restrictions](systems.md#17-study-restrictions) for how the result is decided.
+
+#### `/study table` and `/study element`
+
+- `/study table` opens <https://periodic-table.rsc.org/> and shows an example element lookup.
+- **`query`** (required, autocomplete) — a name, symbol or atomic number in any case: `Mg`, `magnesium` and `12` give the same card. Common spellings such as `aluminum`, `cesium` and `sulphur` work too.
+- An exact match always wins: `c` is carbon, not calcium. Anything else that starts an element's name or symbol (`ma`) opens a menu instead of guessing. `0`, `119` and unknown names are rejected.
+- The card shows symbol, atomic number, period, group and relative atomic mass, with sources. Group is left out for hydrogen, the lanthanoids and the actinoids because tables disagree. Elements without a standard atomic weight say so and never show an isotope's mass number instead.
+- Hidden while Chemistry is restricted or can't be confirmed.
+
+#### `/study formula`
+
+- **`query`** (required, autocomplete) — a name (`kinetic energy`), short name (`KE`), equation (`v = f lambda`) or symbol (`p`).
+- **`subject`** (optional) — Chemistry 9701 or Physics 9702. A course named in the query works too.
+- A symbol always opens a menu, because `p` can be momentum, pressure or power. So does a partial or shared word such as `moles`.
+- The card shows the equation, each symbol with its unit, one thing to remember, the course and exam years, the syllabus page it comes from and the official data pages.
+- Only cards approved under **Settings → Study tools** are shown. A query that names another board or syllabus gets no card.
+- Each card is hidden while its own subject is restricted or can't be confirmed. The other subject still works.
+
+See [Reference cards](systems.md#18-reference-cards) for sources and how to review cards.
 
 ---
 

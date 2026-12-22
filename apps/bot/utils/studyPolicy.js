@@ -15,7 +15,8 @@ const {
   isStudyFeatureEnabled: isFeatureOn,
   isScheduleConfirmed,
 } = require("@ralevel/db");
-const { tryGetGuildConfig } = require("./guildConfigStore");
+const { getCommandAllowedRoleIds, tryGetGuildConfig } = require("./guildConfigStore");
+const { memberRoleIds } = require("./definitions");
 const { PERMANENT_LOCKED_CHANNEL_IDS } = require("./permanentLocks");
 
 const STUDY_STATES = {
@@ -34,6 +35,19 @@ const PAPER_READ_TIMEOUT_MS = 2000;
 let paperCache = null;
 // subject ID -> last logged reason
 const loggedReasons = new Map();
+
+/* ================= ACCESS ================= */
+
+/**
+ * The dispatcher's role gate, for autocomplete and menus, which don't pass
+ * through it. No configured roles means everyone.
+ * @param {string} settingKey  e.g. "study status"
+ */
+function canUseCommand(settingKey, member) {
+  const allowed = getCommandAllowedRoleIds(settingKey);
+  if (!allowed?.length) return true;
+  return memberRoleIds(member).some((id) => allowed.includes(id));
+}
 
 /* ================= SUBJECTS ================= */
 
@@ -255,6 +269,7 @@ function clearPaperCache() {
 module.exports = {
   STUDY_STATES,
   PAPER_CACHE_MS,
+  canUseCommand,
   isStudyFeatureEnabled,
   getStudySubjects,
   findStudySubject,

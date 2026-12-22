@@ -2301,6 +2301,58 @@
                 "max_length": 100
               }
             ]
+          },
+          {
+            "type": 1,
+            "name": "table",
+            "description": "Open an interactive periodic table",
+            "options": []
+          },
+          {
+            "type": 1,
+            "name": "element",
+            "description": "Look up an element's symbol, position and relative atomic mass",
+            "options": [
+              {
+                "autocomplete": true,
+                "type": 3,
+                "name": "query",
+                "description": "Name, symbol or atomic number, e.g. magnesium, Mg or 12",
+                "required": true,
+                "max_length": 100
+              }
+            ]
+          },
+          {
+            "type": 1,
+            "name": "formula",
+            "description": "Look up a formula, its symbols and units",
+            "options": [
+              {
+                "autocomplete": true,
+                "type": 3,
+                "name": "query",
+                "description": "Name, symbol or equation, e.g. kinetic energy",
+                "required": true,
+                "max_length": 100
+              },
+              {
+                "type": 3,
+                "choices": [
+                  {
+                    "name": "Cambridge Chemistry 9701",
+                    "value": "9701"
+                  },
+                  {
+                    "name": "Cambridge Physics 9702",
+                    "value": "9702"
+                  }
+                ],
+                "name": "subject",
+                "description": "Only search one course",
+                "required": false
+              }
+            ]
           }
         ],
         "name": "study",
@@ -2308,7 +2360,10 @@
         "type": 1
       },
       "subcommandSettings": [
-        "study status"
+        "study status",
+        "study table",
+        "study element",
+        "study formula"
       ]
     },
     {

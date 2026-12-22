@@ -1,7 +1,8 @@
 /**
- * Study tools settings (GuildConfig.study): one switch per feature group and
- * the date the exam schedule is confirmed up to. Shared by the bot, the models
- * and the dashboard, so keep this file free of Mongoose.
+ * Study tools settings (GuildConfig.study): one switch per feature group, the
+ * date the exam schedule is confirmed up to and the approved formula cards.
+ * Shared by the bot, the models and the dashboard, so keep this file free of
+ * Mongoose.
  *
  * Every switch is off until an admin turns it on. A group with
  * `available: false` isn't built yet: its switch can't be turned on, so
@@ -19,8 +20,9 @@ const STUDY_FEATURES = [
   {
     id: "reference",
     label: "Reference cards",
-    description: "Periodic table, element lookup and formulas.",
-    available: false,
+    description:
+      "/study table, /study element and /study formula. Formula cards also need approving below.",
+    available: true,
   },
   {
     id: "resources",
@@ -70,11 +72,15 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const DAY_MS = 24 * 60 * 60 * 1000;
 // Stops "confirmed" being set once to a far-off date and forgotten.
 const MAX_CONFIRM_DAYS = 366;
+// "<card ID>:<revision>", see getCardApprovalKey in @ralevel/shared/formulaCards
+const CARD_APPROVAL_RE = /^[a-z0-9-]{1,60}:[0-9a-f]{8}$/;
+const MAX_CARD_APPROVALS = 500;
 
 function buildDefaultStudy() {
   return {
     features: Object.fromEntries(STUDY_FEATURES.map(({ id }) => [id, false])),
     scheduleConfirmedUntil: "",
+    approvedCards: [],
   };
 }
 
@@ -117,6 +123,14 @@ function normalizeStudyConfig(raw, { now = new Date() } = {}) {
     }
   }
 
+  const approvals = Array.isArray(input.approvedCards) ? input.approvedCards : [];
+  const approvedCards = [...new Set(approvals)];
+  if (!approvedCards.every((key) => typeof key === "string" && CARD_APPROVAL_RE.test(key))) {
+    errors.push("The formula card approvals aren't valid. Reload the page and try again.");
+  } else if (approvedCards.length > MAX_CARD_APPROVALS) {
+    errors.push(`At most ${MAX_CARD_APPROVALS} formula cards can be approved.`);
+  }
+
   if (errors.length) return { ok: false, errors };
   return {
     ok: true,
@@ -125,6 +139,7 @@ function normalizeStudyConfig(raw, { now = new Date() } = {}) {
         STUDY_FEATURES.map(({ id }) => [id, isStudyFeatureEnabled(input, id)]),
       ),
       scheduleConfirmedUntil,
+      approvedCards,
     },
   };
 }

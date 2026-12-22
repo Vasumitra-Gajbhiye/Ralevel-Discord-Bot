@@ -1,6 +1,6 @@
 /**
- * Messages, choices and role gate for /study status, shared by the command and
- * its subject menu (systems/study.js).
+ * Messages, choices and subject menu for /study status, shared by the command and
+ * its menu handler (systems/study.js).
  */
 const {
   ActionRowBuilder,
@@ -9,8 +9,7 @@ const {
   EmbedBuilder,
   StringSelectMenuBuilder,
 } = require("discord.js");
-const { getCommandAllowedRoleIds } = require("./guildConfigStore");
-const { memberRoleIds, truncate } = require("./definitions");
+const { truncate } = require("./definitions");
 const { STUDY_STATES, getStudySubjects } = require("./studyPolicy");
 const { getRule, listRuleIds, REGULATIONS_URL } = require("../systems/ruleSync");
 const { getModMailChannelId } = require("../systems/modmail");
@@ -44,15 +43,6 @@ const PRESENTATION = {
       "Normal discussion is fine. Never share a paper's content while any candidate, in any time zone, could still be sitting it.",
   },
 };
-
-/* ================= ACCESS ================= */
-
-/** Same rule as the dispatcher: no configured roles means everyone. */
-function canUseStudyStatus(member) {
-  const allowed = getCommandAllowedRoleIds(STATUS_SETTING_KEY);
-  if (!allowed?.length) return true;
-  return memberRoleIds(member).some((id) => allowed.includes(id));
-}
 
 /* ================= SUBJECT CHOICES ================= */
 
@@ -182,7 +172,6 @@ module.exports = {
   STATUS_FEATURE,
   STATUS_SETTING_KEY,
   STATUS_MENU_PREFIX,
-  canUseStudyStatus,
   subjectChoices,
   buildDisabledMessage,
   buildStatusMessage,
