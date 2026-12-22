@@ -1,6 +1,6 @@
 /**
- * Handles the menus and buttons shown by /study status, element, formula and
- * results and /resource. All state is in the custom ID and the selected
+ * Handles the menus and buttons shown by /study status, element, formula,
+ * results and exams, and by /resource. All state is in the custom ID and the selected
  * value, so they keep working after a restart. Each lookup checks the feature
  * and restrictions again.
  */
@@ -28,6 +28,11 @@ const {
   STATUS_SETTING_KEY,
   buildStatusMessage,
 } = require("../utils/studyStatus");
+const {
+  TIMETABLE_PREFIX,
+  TIMETABLE_SETTING_KEY,
+  lookupTimetableChoice,
+} = require("../utils/timetableFinder");
 
 const lookupProps = (interaction) => ({
   query: interaction.values[0],
@@ -78,6 +83,12 @@ const MENUS = [
         guild: interaction.guild,
       }),
   },
+  {
+    prefix: TIMETABLE_PREFIX,
+    settingKey: TIMETABLE_SETTING_KEY,
+    buildResult: (interaction) =>
+      lookupTimetableChoice({ value: interaction.values[0], userId: interaction.user.id }),
+  },
 ];
 
 // Cards whose feedback is being counted. The edit then removes the buttons, so
@@ -108,6 +119,15 @@ const feedbackButton = (prefix, kind) => ({
 const BUTTONS = [
   feedbackButton(HELPFUL_PREFIX, "helpful"),
   feedbackButton(STUCK_PREFIX, "stillStuck"),
+  {
+    prefix: TIMETABLE_PREFIX,
+    settingKey: TIMETABLE_SETTING_KEY,
+    buildResult: (interaction) =>
+      lookupTimetableChoice({
+        value: interaction.customId.slice(TIMETABLE_PREFIX.length).split(":")[1],
+        userId: interaction.user.id,
+      }),
+  },
 ];
 
 async function handleComponent(interaction, { prefix, settingKey, buildResult }) {

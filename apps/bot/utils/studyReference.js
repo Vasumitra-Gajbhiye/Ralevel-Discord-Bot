@@ -1,9 +1,15 @@
 /**
- * What /study table, element, formula and results and /resource share: search
+ * What the /study cards and /resource share: search
  * text and course names, the restriction check for a course, how long ago a link
  * was checked and the plain-text and menu replies.
  */
-const { ActionRowBuilder, StringSelectMenuBuilder } = require("discord.js");
+const {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  StringSelectMenuBuilder,
+} = require("discord.js");
+const { PUBLISHERS } = require("@ralevel/shared/officialLinks");
 const { isResourceStale } = require("@ralevel/shared/resourceCatalogue");
 const { STUDY_COURSES } = require("@ralevel/shared/studySources");
 const { checkStudyAccess, findStudySubject, STUDY_STATES } = require("./studyPolicy");
@@ -86,6 +92,15 @@ function checkedText(link, now) {
     : `Link checked ${date}`;
 }
 
+/** "From Cambridge International. Link checked 22 Dec 2026.", for the oldest check of them. */
+function sourceText(links, now) {
+  const [oldest] = [...links].sort((a, b) => a.verifiedOn.localeCompare(b.verifiedOn));
+  return `From ${PUBLISHERS[oldest.publisher].name}. ${checkedText(oldest, now)}.`;
+}
+
+const buildLinkButton = (label, link) =>
+  new ButtonBuilder().setLabel(label).setStyle(ButtonStyle.Link).setURL(link.url);
+
 /** Ask the member to choose. `options` are select menu options. */
 function buildReferenceMenu({ prefix, userId, content, placeholder, options }) {
   return {
@@ -117,6 +132,8 @@ module.exports = {
   checkCourseAccess,
   formatDay,
   checkedText,
+  sourceText,
+  buildLinkButton,
   buildNotice,
   buildDisabledMessage,
   buildBlockedMessage,

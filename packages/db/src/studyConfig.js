@@ -71,8 +71,9 @@ const STUDY_FEATURES = [
   {
     id: "timetable",
     label: "Timetable finder",
-    description: "Official exam timetables by series and zone.",
-    available: false,
+    description:
+      "/study exams: which official exam timetable to open, by board, series and zone. Always private.",
+    available: true,
   },
   {
     id: "reminders",

@@ -2498,6 +2498,49 @@
                 "max_length": 100
               }
             ]
+          },
+          {
+            "type": 1,
+            "name": "exams",
+            "description": "Find the official exam timetable for your board and zone",
+            "options": [
+              {
+                "type": 3,
+                "choices": [
+                  {
+                    "name": "Cambridge International",
+                    "value": "cambridge"
+                  },
+                  {
+                    "name": "Pearson Edexcel (International and UK)",
+                    "value": "pearson"
+                  },
+                  {
+                    "name": "AQA",
+                    "value": "aqa"
+                  },
+                  {
+                    "name": "OCR",
+                    "value": "ocr"
+                  },
+                  {
+                    "name": "Another board",
+                    "value": "other"
+                  }
+                ],
+                "name": "board",
+                "description": "Your exam board. Cambridge if you leave it out",
+                "required": false
+              },
+              {
+                "autocomplete": true,
+                "type": 3,
+                "name": "series",
+                "description": "Cambridge only: when your exams are, e.g. June 2027",
+                "required": false,
+                "max_length": 50
+              }
+            ]
           }
         ],
         "name": "study",
@@ -2509,7 +2552,11 @@
         "study table",
         "study element",
         "study formula",
-        "study results"
+        "study results",
+        "study exams"
+      ],
+      "alwaysPrivateSubcommands": [
+        "exams"
       ]
     },
     {

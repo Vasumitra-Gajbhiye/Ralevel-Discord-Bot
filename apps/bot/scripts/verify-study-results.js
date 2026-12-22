@@ -16,7 +16,8 @@ const {
 } = require("@ralevel/shared/officialLinks");
 const { RESOURCES } = require("@ralevel/shared/resourceCatalogue");
 const { QUALIFICATIONS } = require("@ralevel/shared/resultsSubjects");
-const { findSubjects, lookupResults, readPapers, readSeries } = require("../utils/resultsGuide");
+const { readSeries } = require("../utils/examSeries");
+const { findSubjects, lookupResults, readPapers } = require("../utils/resultsGuide");
 
 const ON = { features: { results: true } };
 const CARD = "https://www.cambridgeinternational.org/Images/761526-physics-9702-june-2026-grade-threshold-table.pdf";
@@ -112,7 +113,7 @@ function testLinks() {
 }
 
 function testDocuments() {
-  const documents = OFFICIAL_LINKS.filter((l) => l.kind === "document");
+  const documents = OFFICIAL_LINKS.filter((l) => l.feature === "results" && l.kind === "document");
   assert(documents.length === 32, "4 subjects in 8 series");
   const months = { m: "march", s: "june", w: "november" };
   for (const { id, url, series, syllabus, combinations, carriedForward } of documents) {

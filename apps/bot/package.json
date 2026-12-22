@@ -37,6 +37,7 @@
     "verify:study-reference": "node scripts/verify-study-reference.js",
     "verify:resources": "node scripts/verify-resources.js",
     "verify:study-results": "node scripts/verify-study-results.js",
+    "verify:study-exams": "node scripts/verify-study-exams.js",
     "verify:reports": "node scripts/verify-reports.js",
     "verify:helper": "node scripts/verify-helper.js",
     "verify:help-asking": "node scripts/verify-help-asking.js",

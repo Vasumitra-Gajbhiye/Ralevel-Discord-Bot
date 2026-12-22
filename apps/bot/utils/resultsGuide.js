@@ -9,8 +9,7 @@
  * A choice travels as "<qualification>~<subject>~<series>~<papers>" in menu
  * values, e.g. "cambridge~9702~s26~11.21.31.41.51". Later parts can be empty.
  */
-const { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } = require("discord.js");
-const { isSeriesOver, parseCambridgePaper } = require("@ralevel/shared/cambridgePapers");
+const { ActionRowBuilder, EmbedBuilder } = require("discord.js");
 const { CAMBRIDGE_SYLLABUSES } = require("@ralevel/shared/cambridgeSyllabuses");
 const {
   PUBLISHERS,
@@ -19,6 +18,7 @@ const {
 } = require("@ralevel/shared/officialLinks");
 const { QUALIFICATIONS, getQualification } = require("@ralevel/shared/resultsSubjects");
 const { truncate } = require("./definitions");
+const { isOver, readSeries } = require("./examSeries");
 const { tryGetGuildConfig } = require("./guildConfigStore");
 const {
   STUDY_STATES,
@@ -32,9 +32,10 @@ const {
   buildBlockedMessage,
   buildNotice,
   buildReferenceMenu,
-  checkedText,
+  buildLinkButton,
   formatDay,
   plain,
+  sourceText,
 } = require("./studyReference");
 
 const RESULTS_FEATURE = "results";
@@ -154,18 +155,6 @@ function findSubjects(text, qualificationId) {
   );
   const matches = all.filter(({ qualification }) => ids.includes(qualification.id));
   return matches.length ? { matches, elsewhere: false } : { matches: all, elsewhere: true };
-}
-
-/** "june 2026", "mj26" or "s26" as a series ID, or just the year if that's all there is. */
-function readSeries(text) {
-  const query = plain(text).trim();
-  if (/^[jmsw]\d{2}$/.test(query)) return { series: query };
-  const january = query.match(/\bjan(?:uary)?\s*[/-]?\s*(?:20)?(\d{2})\b/);
-  if (january) return { series: `j${january[1]}` };
-  const { paper, year } = parseCambridgePaper(query);
-  const wantedYear = paper?.year ?? year;
-  if (!paper?.series || !wantedYear) return { series: null, year: wantedYear ?? null };
-  return { series: `${paper.series}${String(wantedYear).slice(2)}` };
 }
 
 /** Component codes from "11 21 31" or "9702/11, 9702/21". Null if there are none. */
@@ -303,15 +292,6 @@ function findLinks({ qualification, subject, series }) {
   };
 }
 
-const linkButton = (label, link) =>
-  new ButtonBuilder().setLabel(label).setStyle(ButtonStyle.Link).setURL(link.url);
-
-/** "From Cambridge International. Link checked 22 Dec 2026", for the oldest check of them. */
-function sourceText(links, now) {
-  const [oldest] = [...links].sort((a, b) => a.verifiedOn.localeCompare(b.verifiedOn));
-  return `From ${PUBLISHERS[oldest.publisher].name}. ${checkedText(oldest, now)}.`;
-}
-
 /* ================= THE CARD ================= */
 
 const EXPLANATIONS = {
@@ -399,11 +379,11 @@ function buildCard(choice, { userId, now, notes }) {
   const links = findLinks(choice);
   const main = links.document ?? links.series ?? links.index;
   const buttons = [
-    links.converter && linkButton("Open converter", links.converter),
+    links.converter && buildLinkButton("Open converter", links.converter),
     main &&
-      linkButton(qualification.id === "cambridge" ? "Open thresholds" : "Open grade boundaries", main),
-    links.index && links.index !== main && linkButton("Other series", links.index),
-    links.guide && linkButton("How weighting works", links.guide),
+      buildLinkButton(qualification.id === "cambridge" ? "Open thresholds" : "Open grade boundaries", main),
+    links.index && links.index !== main && buildLinkButton("Other series", links.index),
+    links.guide && buildLinkButton("How weighting works", links.guide),
   ].filter(Boolean);
   if (!buttons.length) return buildWithdrawnMessage(qualification);
 
@@ -446,14 +426,6 @@ function buildWithdrawnMessage(qualification) {
 
 /* ----- a series without results ----- */
 
-// January exams end that month. Cambridge's own series are in isSeriesOver.
-function isOver(series, now) {
-  const year = 2000 + Number(series.slice(1));
-  return series[0] === "j"
-    ? now.getTime() >= Date.UTC(year, 1, 1)
-    : isSeriesOver(series[0], year, now);
-}
-
 /** Why there's nothing to show for a series, or null when the board has listed it. */
 function explainMissing({ qualification, series }, now) {
   if (qualification.series.includes(series)) return null;
@@ -481,7 +453,7 @@ function buildMissingMessage(choice, reason, { userId, now }) {
   });
   if (index) {
     menu.components.push(
-      new ActionRowBuilder().addComponents(linkButton("Open official page", index)),
+      new ActionRowBuilder().addComponents(buildLinkButton("Open official page", index)),
     );
   }
   return menu;
@@ -582,7 +554,6 @@ module.exports = {
   RESULTS_MENU_PREFIX,
   QUALIFICATION_CHOICES: QUALIFICATIONS.map(({ id, name }) => ({ name, value: id })),
   readPapers,
-  readSeries,
   findSubjects,
   subjectChoices,
   seriesChoices,
