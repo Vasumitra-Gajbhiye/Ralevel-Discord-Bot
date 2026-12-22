@@ -6,9 +6,15 @@ This narrows the [merged roadmap](community-roadmap.md) to recommendations **1鈥
 
 ## How to use the prompts
 
-After this document lands on main, open the Discord bot repository in Claude Code. Paste **one code block** per task, starting with 0. Each prompt points back to the shared instructions below so a fresh session works. Review and merge each implementation PR yourself before running its dependants. A fresh checkout of main must include the prerequisite work. If it doesn't, Claude should identify the missing PR and stop that task.
+Use **one session per phase** in Claude Code. Start with 0. Keep one branch and one draft PR per implementation phase, with small commits for its blocks. Review and merge each PR yourself before running a dependent phase. If a prerequisite is missing on main, identify it before beginning dependent work. Phases 0 and 8 stay read-only.
 
-**Short version** 路 Once the file is on main, you can also send `Read docs/claude-build-plan.md. Follow the shared instructions and execute only block 2A. Stop at its acceptance checks and draft PR.` Replace 2A with the desired implementation block. Use the dedicated read-only prompts for 0 and 8.
+Copy this prompt and change the phase identifier. You can also run a single block by pasting its own prompt.
+
+```text
+CURRENT PHASE: Staff
+
+Read docs/claude-build-plan.md and follow its shared instructions. Run every block belonging to CURRENT PHASE in order. The block-level "only" instructions limit each step within the phase. Use one branch and one draft PR for the whole phase. Test and commit each completed step, review the full diff and report results, omissions and manual verification needs. Stop before the next phase. For 0 and 8, follow the read-only prompt instead.
+```
 
 | Phase | Prompts in order | Result you can inspect | Depends on |
 | --- | --- | --- | --- |
@@ -20,6 +26,7 @@ After this document lands on main, open the Discord bot repository in Claude Cod
 | [5](#phase-5) | 5A, 5B | Structured helper requests, claims and solved replies | 3A and 4B |
 | [6](#phase-6) | 6 | Reviewed answers reused across the community | 3A and 5B |
 | [7](#phase-7) | 7A, 7B, 7C | Results guide, official timetable finder and optional reminders | 1B and 3A. 7C also needs 7B |
+| [Staff](#phase-staff) | Staff A, Staff B | Department eligibility, moderator activity counts and transparent penalty logs | 0 |
 | [8](#phase-8) | 8 | Release review, evidence and an operator checklist | Completed release scope |
 
 **Suggested milestones** 路 Run 0 through 3C for the first test-guild candidate. Complete 4B and repeat the phase 8 review before any student pilot. Add 5A through 6 once helpers have capacity. Pull 7A or 7B forward for results or timetable season. Keep reminders last because they introduce personal data and delivery risk. If exams are near, do phase 4 immediately after phase 1. A merged PR never grants permission to deploy.
@@ -220,6 +227,34 @@ Use a minimal guild/user-scoped record and durable delivery claims. Store only f
 
 Use fake timers and a stub sender. Test daylight-saving gaps and repeated hours, time-zone conversion, an edited exam, duplicate workers, restart, missed windows, deleted data and disabled DMs. Never send a real reminder during development. Include a privacy and failure-mode checklist in the PR.
 ```
+
+## Phase Staff
+
+### Staff A 路 Department eligibility and staff records
+
+```text
+Read docs/claude-build-plan.md and follow its shared instructions. Implement only Staff A. In certificate settings and the bot's certPanel and certificates flows, let a department configure alternative qualifying roles. A member with any one listed department role may apply in Any mode. Preserve All mode for existing panels until the owner switches them. Keep unrelated eligibility rules and duplicate checks. Enforce the check on the server at submission, even after role changes. Fail closed when a restricted panel has no valid role mappings. Test neither, either, both, missing member, unresolved roles and an intentionally unrestricted panel. Update dashboard wording and verify:cert-panel.
+
+Display [LoA] and [P~LoA] on full and partial leave. Recognise old -LOA and -PLOA suffixes and avoid duplicates, invalid nickname lengths or damaging the original nickname on removal. Exclude full/partial leave, return from leave and role add/remove from staff productivity counts. Preserve the audit entries and accurate log pagination. Keep an explicit distinction between total log rows and counted moderation actions. Test old and new records, repeated toggles and mixed totals.
+```
+
+### Staff B 路 Moderation points and audit trail
+
+```text
+Read docs/claude-build-plan.md and follow its shared instructions. Implement only Staff B. This concerns disciplinary /points only. Add a configurable timeout split to moderation settings. In the new policy a valid timeout up to and including two hours carries 2 points, a longer timeout 3. Preserve legacy settings until explicitly enabled. Apply one decision consistently to preview, threshold enforcement, recording, history and notices. Do not rescore past actions.
+
+Trace the existing untimeout and points-add/remove logging first. Show the actual active points reversed and new total in the untimeout response and staff history. Link the reversal to the original timeout and its recorded amount. Never remove an unrelated entry or subtract twice. Show zero if nothing active was reversed. Verify manual additions appear exactly once in staff logs. Test 119, 120 and 121 minutes, threshold crossing, disabled points, manual entries, expired or void entries, retries and an old timeout followed by a new one. Never change XP or reputation as a side effect.
+```
+
+### Existing features to verify before expanding scope
+
+The server notes also mention features visible in the current code. Check these in phase 8 and report reproducible gaps separately. Avoid rebuilding features from old issue descriptions.
+
+- Confirm required command options precede optional ones in both the exported and dashboard-adjusted payload. Check that `/ban` requires one target. Test warning acknowledgements and the configured expiry.
+- Check that a confession reply receives one successful acknowledgement, waits for review and publishes only on approval. Test moderator DMs, appeal routing and verbal warning records with stubs.
+- Confirm that a thank-you, a follow-up acknowledgement and **Give Rep** cannot award the same help twice. Check rule search by keyword and number. For phase 1, simulate the first through last variant, including a UTC date change. Use verified schedules and avoid hard-coded clock times from examples.
+
+Keep Community Department staff scoring, changes to administrator delegation, external email handling and application routing outside this build. The notes don't define a safe mapping between these systems and member rewards.
 
 ## Phase 8
 
