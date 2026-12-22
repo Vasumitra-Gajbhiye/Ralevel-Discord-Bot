@@ -12,6 +12,15 @@ const HelpStatSchema = new mongoose.Schema({
   // Exam subject ID (GuildConfig.examLocking)
   subjectId: { type: String, required: true },
   asked: count,
+  // Closed by staff as a duplicate or spam. Valid questions = asked - invalid
+  invalid: count,
+  // Questions with a first reply, and the total minutes students waited for it
+  replied: count,
+  replyMinutes: count,
+  // No reply 24 hours after asking
+  unanswered: count,
+  // The student marked a reply as the answer
+  solved: count,
   // Times a helper role was pinged
   pings: count,
 });
