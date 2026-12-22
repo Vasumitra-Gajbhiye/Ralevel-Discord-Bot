@@ -325,7 +325,8 @@ Example, as a student in #physics:
 > `/helper` → "Why does my gradient have the wrong units?" → **Post question** → ✅ **Posted:** #Q12 · Why does my gradient have the wrong units?
 
 - A channel with several subjects asks which one first.
-- Everything is checked again before posting: the switch, role gate, channel access, helper role and exam restrictions. A reference to an unreleased paper or a restricted subject is refused.
+- Everything is checked again before posting: the switch, role gate, channel access, helper role and exam restrictions.
+- The question, what they've tried and the reference are all read for syllabus codes (`9702/22`, `9702_s24_qp_22`, `9702s24`) and exam series (`utils/paperMentions.js`). A restricted subject's code or a series that isn't over is refused. Amounts such as "9702 J" are fine, except in the reference. **Edit** still opens, so the student can take it out.
 - Each student can have three open questions.
 - **Helpers and help queue staff** get the queue instead, with **Ask a question** on it. With [Community answers](systems.md#22-community-answers) on, it also has **Reviewed answers**, to suggest an explanation for `/resource`.
 - **Still stuck** on a `/resource` card opens the same form, empty. Nothing from the search is carried over.
