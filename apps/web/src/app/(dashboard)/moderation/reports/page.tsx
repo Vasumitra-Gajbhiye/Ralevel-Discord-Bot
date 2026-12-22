@@ -236,7 +236,7 @@ export default function ReportsPage() {
                       <span className="badge">{REPORT_STATUSES[item.status]}</span>
                       {item.expiresAt ? (
                         <div className="muted" style={{ fontSize: "0.75rem" }}>
-                          Deleted {new Date(item.expiresAt).toLocaleDateString()}
+                          Will be deleted {new Date(item.expiresAt).toLocaleDateString()}
                         </div>
                       ) : null}
                     </td>
