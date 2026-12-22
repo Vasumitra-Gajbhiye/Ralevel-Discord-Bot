@@ -20,6 +20,7 @@ export const NAV = [
       { href: "/settings/misc", label: "Polls / Sticky / Helper" },
       { href: "/settings/definitions", label: "Definitions" },
       { href: "/settings/exam-subjects", label: "Exam subjects" },
+      { href: "/settings/study", label: "Study tools" },
     ],
   },
   {

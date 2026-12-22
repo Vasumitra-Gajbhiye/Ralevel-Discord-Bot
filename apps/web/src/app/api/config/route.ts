@@ -11,6 +11,7 @@ import {
   normalizeModPointsConfig,
   normalizeDefinitionsConfig,
   normalizeExamLockingConfig,
+  normalizeStudyConfig,
 } from "@ralevel/db";
 import { getCommandCatalog } from "@ralevel/shared/commandCatalog";
 import { validateCommandDisplayNames } from "@ralevel/shared/commandDisplayNames";
@@ -64,6 +65,7 @@ const PATCHABLE = [
   "helper",
   "definitions",
   "examLocking",
+  "study",
   "qotd",
   "moderation",
 ] as const;
@@ -188,6 +190,17 @@ export async function PUT(request: Request) {
       body.examLocking = validation.examLocking;
     }
 
+    if (body.study !== undefined) {
+      const validation = normalizeStudyConfig(body.study);
+      if (!validation.ok) {
+        return NextResponse.json(
+          { error: validation.errors.join("; ") },
+          { status: 400 },
+        );
+      }
+      body.study = validation.study;
+    }
+
     for (const key of PATCHABLE) {
       if (body[key] !== undefined) {
         if (key === "reputation") {
@@ -214,7 +227,8 @@ export async function PUT(request: Request) {
             key === "qotd" ||
             key === "moderation" ||
             key === "definitions" ||
-            key === "examLocking"
+            key === "examLocking" ||
+            key === "study"
           ) {
             doc.markModified(key);
           }

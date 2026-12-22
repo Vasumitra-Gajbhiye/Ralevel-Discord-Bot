@@ -1,0 +1,164 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { STUDY_FEATURES, isScheduleConfirmed } from "@ralevel/db/studyConfig";
+import type { StudyConfig } from "@ralevel/db";
+import { PageHeader, RestartBanner } from "@/components/PageHeader";
+import { SaveActions } from "@/components/SaveActions";
+import { useGuildConfig, type GuildConfigData } from "@/lib/useGuildConfig";
+import { isDraftDirty, useUnsavedChanges } from "@/lib/unsaved-changes";
+
+function normalizeDraft(config: GuildConfigData | null): StudyConfig | null {
+  if (!config) return null;
+  return {
+    features: Object.fromEntries(
+      STUDY_FEATURES.map(({ id }) => [id, config.study?.features?.[id] === true]),
+    ),
+    scheduleConfirmedUntil: config.study?.scheduleConfirmedUntil ?? "",
+  };
+}
+
+export default function StudySettingsPage() {
+  const { config, loading, error, saving, status, save } = useGuildConfig();
+  const [draft, setDraft] = useState<StudyConfig | null>(null);
+
+  const saved = useMemo(() => normalizeDraft(config), [config]);
+  const current = draft ?? saved;
+  const isDirty = useMemo(() => isDraftDirty(draft, saved), [draft, saved]);
+
+  const { saveBarRef } = useUnsavedChanges({
+    isDirty,
+    onDiscard: () => setDraft(null),
+  });
+
+  if (loading) return <p className="muted">Loading…</p>;
+  if (!current || !config) {
+    return <p className="status err">{error ?? "Failed to load config"}</p>;
+  }
+
+  const subjects = (config.examLocking?.subjects ?? []).filter((s) => s.enabled);
+  const withoutChannels = subjects.filter((s) => s.channels.length === 0).length;
+  const confirmed = isScheduleConfirmed(current);
+
+  async function onSave() {
+    if (!current) return;
+    try {
+      await save({ study: current });
+      setDraft(null);
+    } catch {
+      // useGuildConfig shows the error
+    }
+  }
+
+  return (
+    <>
+      <PageHeader
+        title="Study tools"
+        description="Turn study features on or off, and confirm the exam schedule they rely on."
+      />
+      <RestartBanner />
+      {error ? <p className="status err">{error}</p> : null}
+      {status ? <p className="status ok">{status}</p> : null}
+
+      <div className="stack">
+        <div className="card stack">
+          <div>
+            <h3 style={{ margin: 0, fontSize: "1rem" }}>Features</h3>
+            <p className="muted" style={{ margin: "0.35rem 0 0", fontSize: "0.85rem" }}>
+              Everything is off until you turn it on. Turning a feature off stops it
+              within about 15 seconds, without a restart.
+            </p>
+          </div>
+          {STUDY_FEATURES.map((feature) => (
+            <label
+              key={feature.id}
+              style={{
+                display: "flex",
+                gap: "0.5rem",
+                alignItems: "flex-start",
+                opacity: feature.available ? 1 : 0.6,
+              }}
+            >
+              <input
+                type="checkbox"
+                style={{ marginTop: "0.2rem" }}
+                checked={current.features[feature.id]}
+                disabled={!feature.available}
+                onChange={(e) =>
+                  setDraft({
+                    ...current,
+                    features: { ...current.features, [feature.id]: e.target.checked },
+                  })
+                }
+              />
+              <span>
+                {feature.label}
+                {feature.available ? null : " (not built yet)"}
+                <span className="muted" style={{ display: "block", fontSize: "0.85rem" }}>
+                  {feature.description}
+                </span>
+              </span>
+            </label>
+          ))}
+        </div>
+
+        <div className="card stack">
+          <div>
+            <h3 style={{ margin: 0, fontSize: "1rem" }}>Exam schedule</h3>
+            <p className="muted" style={{ margin: "0.35rem 0 0", fontSize: "0.85rem" }}>
+              Confirm this once every exam up to the date is in{" "}
+              <Link href="/ops/exam-locking">Exam locking</Link>, for every subject and
+              time zone. It is also how you confirm a period with no exams. Active locks
+              always count as restrictions, whatever is set here.
+            </p>
+          </div>
+          <div className="field" style={{ maxWidth: "16rem" }}>
+            <label htmlFor="schedule-confirmed-until">
+              Schedule is complete up to and including (UTC)
+            </label>
+            <input
+              id="schedule-confirmed-until"
+              type="date"
+              value={current.scheduleConfirmedUntil}
+              onChange={(e) =>
+                setDraft({ ...current, scheduleConfirmedUntil: e.target.value })
+              }
+            />
+          </div>
+          {confirmed ? null : (
+            <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--warn-text)" }}>
+              ⚠ {current.scheduleConfirmedUntil ? "This date has passed" : "No date is set"}
+              , so subjects without an active lock show as “can’t confirm” and later
+              study features won’t show their content.
+            </p>
+          )}
+        </div>
+
+        <div className="card stack" style={{ gap: "0.5rem" }}>
+          <h3 style={{ margin: 0, fontSize: "1rem" }}>Subjects</h3>
+          <p className="muted" style={{ margin: 0, fontSize: "0.85rem" }}>
+            {subjects.length} subject{subjects.length === 1 ? "" : "s"} enabled in{" "}
+            <Link href="/settings/exam-subjects">Exam subjects</Link>. Study features use
+            that mapping to match exam locks to subjects.
+          </p>
+          {withoutChannels > 0 ? (
+            <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--warn-text)" }}>
+              ⚠ {withoutChannels} of them {withoutChannels === 1 ? "has" : "have"} no
+              channels, so their status can’t be confirmed.
+            </p>
+          ) : null}
+        </div>
+
+        <SaveActions
+          saveBarRef={saveBarRef}
+          isDirty={isDirty}
+          saving={saving}
+          onSave={onSave}
+          onDiscard={() => setDraft(null)}
+          saveLabel="Save study tools"
+        />
+      </div>
+    </>
+  );
+}
