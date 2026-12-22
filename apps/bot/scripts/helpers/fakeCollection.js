@@ -26,6 +26,8 @@ function matchesOperator(value, op, want) {
     // Comparisons never match null, as in MongoDB
     case "$gt":
       return values.some((v) => v != null && v > want);
+    case "$gte":
+      return values.some((v) => v != null && v >= want);
     case "$lt":
       return values.some((v) => v != null && v < want);
     case "$lte":

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
 import { useOpsCollection } from "@/lib/useOpsCollection";
+import { HelpTotals } from "./HelpTotals";
 
 type Helper = {
   _id: string;
@@ -19,9 +20,11 @@ export default function OpsHelpersPage() {
   return (
     <>
       <PageHeader
-        title="Helper mappings"
-        description="Map a channel to a helper role for /helper pings."
+        title="Helpers"
+        description="The helper role of each channel, and how the help queue is doing."
       />
+      <div className="stack">
+      <HelpTotals />
       <div className="card stack">
         <div className="row">
           <div className="field">
@@ -109,6 +112,7 @@ export default function OpsHelpersPage() {
             </tbody>
           </table>
         </div>
+      </div>
       </div>
     </>
   );

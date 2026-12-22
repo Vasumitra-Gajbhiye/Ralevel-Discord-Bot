@@ -1,5 +1,5 @@
 /**
- * Offline checks for the report queue API: the real routes, sign-in checks and
+ * Offline checks for the report queue API and the help queue totals: the real routes, sign-in checks and
  * case logic, with a pretend Clerk and in-memory collections. Made-up IDs only —
  * never connects to Mongo, Clerk or Discord.
  */
@@ -8,7 +8,8 @@ const Module = require("node:module");
 const path = require("node:path");
 const { inspect } = require("node:util");
 const ts = require("typescript");
-const { DashboardAccess, applyReportAction, fileReport } = require("@ralevel/db");
+const { DashboardAccess, HelpStat, applyReportAction, fileReport } = require("@ralevel/db");
+const { fakeCollection } = require("../../bot/scripts/helpers/fakeCollection");
 const { fakeReportCases } = require("../../bot/scripts/helpers/fakeReportCases");
 
 const SRC = path.join(__dirname, "../src");
@@ -42,7 +43,7 @@ const stubs = {
       throw Object.assign(new Error("no allowlist"), { status: 402 });
     },
   },
-  "@/lib/db": { ensureDb: async () => ({ DashboardAccess }) },
+  "@/lib/db": { ensureDb: async () => ({ DashboardAccess, HelpStat }) },
 };
 
 /** Run the TypeScript sources as they are, with only `stubs` replaced. */
@@ -68,6 +69,7 @@ function loadRoutes() {
     reports: require(path.join(SRC, "app/api/reports/route.ts")),
     report: require(path.join(SRC, "app/api/reports/[id]/route.ts")),
     access: require(path.join(SRC, "app/api/access/route.ts")),
+    helpStats: require(path.join(SRC, "app/api/study/help-stats/route.ts")),
     accessEntry: require(path.join(SRC, "app/api/access/[id]/route.ts")),
   };
 }
@@ -385,6 +387,31 @@ function testPrivacy() {
   assert(generic && !/ReportCase/i.test(generic), "cases aren't in the generic collection routes");
 }
 
+/** Totals for any dashboard user, this server and the last year only. */
+async function testHelpTotals() {
+  reset();
+  const stats = fakeCollection(HelpStat);
+  const month = new Date().toISOString().slice(0, 7);
+  const row = { subjectId: "physics", asked: 3, solved: 1 };
+  stats.docs.push(
+    { _id: "1", guildId: GUILD, month, ...row },
+    { _id: "2", guildId: GUILD, month: "2020-01", ...row },
+    { _id: "3", guildId: OTHER_GUILD, month, ...row },
+  );
+  for (const [user, status] of [[null, 401], [OUTSIDER, 403], [STAFF, 200]]) {
+    signedIn = user;
+    const seen = await read(await routes.helpStats.GET());
+    assert(seen.status === status && (status === 200 || !seen.items), `help totals answer ${status}: ${seen.status}`);
+    if (status === 200) {
+      assert(seen.items.length === 1, "only this server's last 12 months");
+      assert(!("guildId" in seen.items[0]) && seen.items[0].asked === 3, "totals and nothing else");
+    }
+  }
+  stats.fail = new Error("mongo down");
+  signedIn = STAFF;
+  assert((await read(await routes.helpStats.GET())).status === 500, "a failed read says so");
+}
+
 async function main() {
   process.env.GUILD_ID = GUILD;
   process.env.DASHBOARD_ADMIN_EMAILS = ADMIN.email;
@@ -402,6 +429,7 @@ async function main() {
     await testRaces();
     await testBadRequests();
     await testFailures();
+    await testHelpTotals();
     testPrivacy();
   } finally {
     restore.forEach((fn) => fn());

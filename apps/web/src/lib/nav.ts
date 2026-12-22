@@ -44,7 +44,7 @@ export const NAV = [
       { href: "/ops/stickies", label: "Stickies" },
       { href: "/ops/confessions", label: "Confessions" },
       { href: "/ops/reputation", label: "Reputation" },
-      { href: "/ops/helpers", label: "Helper mappings" },
+      { href: "/ops/helpers", label: "Helpers" },
       { href: "/ops/definitions", label: "Definitions" },
       { href: "/ops/qotd", label: "QOTD & SOTD" },
       { href: "/ops/xp", label: "XP" },
