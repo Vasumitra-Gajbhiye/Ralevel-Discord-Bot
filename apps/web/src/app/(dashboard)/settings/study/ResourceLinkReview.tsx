@@ -1,0 +1,87 @@
+"use client";
+
+import {
+  RESOURCES,
+  RESOURCE_KINDS,
+  STALE_AFTER_DAYS,
+  getResourceTitle,
+  isResourceStale,
+} from "@ralevel/shared/resourceCatalogue";
+import { STUDY_COURSES } from "@ralevel/shared/studySources";
+
+type Props = {
+  /** Link IDs members must not be shown */
+  withdrawn: string[];
+  onChange: (withdrawn: string[]) => void;
+};
+
+/** Lets an admin hide a broken or wrong /resource link without a deploy. */
+export function ResourceLinkReview({ withdrawn, onChange }: Props) {
+  const hidden = RESOURCES.filter((r) => withdrawn.includes(r.id)).length;
+  const stale = RESOURCES.filter((r) => isResourceStale(r)).length;
+
+  return (
+    <div className="card stack">
+      <div>
+        <h3 style={{ margin: 0, fontSize: "1rem" }}>
+          Study links ({RESOURCES.length - hidden} of {RESOURCES.length} shown)
+        </h3>
+        <p className="muted" style={{ margin: "0.35rem 0 0", fontSize: "0.85rem" }}>
+          The links /resource can give out. Untick one that is broken or wrong to hide it
+          everywhere, including in menus that are already open.
+        </p>
+      </div>
+      {stale > 0 ? (
+        <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--warn-text)" }}>
+          ⚠ {stale} link{stale === 1 ? " hasn’t" : "s haven’t"} been checked for over{" "}
+          {STALE_AFTER_DAYS} days. Members see a warning on them.
+        </p>
+      ) : null}
+      {Object.values(STUDY_COURSES).map((course) => {
+        const links = RESOURCES.filter((r) => r.course === course.code);
+        const off = links.filter((r) => withdrawn.includes(r.id)).length;
+        return (
+          <details key={course.code}>
+            <summary>
+              {course.name} {course.code} ({links.length} links
+              {off > 0 ? `, ${off} hidden` : ""})
+            </summary>
+            <div className="stack" style={{ gap: "0.5rem", marginTop: "0.75rem" }}>
+              {links.map((link) => (
+                <div
+                  key={link.id}
+                  style={{ display: "flex", gap: "0.5rem", alignItems: "flex-start" }}
+                >
+                  <input
+                    id={`show-${link.id}`}
+                    type="checkbox"
+                    style={{ marginTop: "0.2rem" }}
+                    checked={!withdrawn.includes(link.id)}
+                    onChange={(e) =>
+                      onChange(
+                        e.target.checked
+                          ? withdrawn.filter((id) => id !== link.id)
+                          : [...withdrawn, link.id],
+                      )
+                    }
+                  />
+                  <div style={{ minWidth: 0 }}>
+                    <label htmlFor={`show-${link.id}`}>
+                      {getResourceTitle(link)} ({RESOURCE_KINDS[link.kind]})
+                    </label>
+                    <div className="muted" style={{ fontSize: "0.85rem" }}>
+                      <a href={link.url} target="_blank" rel="noreferrer">
+                        Open link
+                      </a>{" "}
+                      · {link.publisher} · checked {link.verifiedOn}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </details>
+        );
+      })}
+    </div>
+  );
+}

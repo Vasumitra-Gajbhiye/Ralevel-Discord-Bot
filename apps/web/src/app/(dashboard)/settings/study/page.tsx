@@ -9,6 +9,8 @@ import { SaveActions } from "@/components/SaveActions";
 import { useGuildConfig, type GuildConfigData } from "@/lib/useGuildConfig";
 import { isDraftDirty, useUnsavedChanges } from "@/lib/unsaved-changes";
 import { FormulaCardReview } from "./FormulaCardReview";
+import { ResourceLinkReview } from "./ResourceLinkReview";
+import { ResourceUsage } from "./ResourceUsage";
 
 function normalizeDraft(config: GuildConfigData | null): StudyConfig | null {
   if (!config) return null;
@@ -18,6 +20,7 @@ function normalizeDraft(config: GuildConfigData | null): StudyConfig | null {
     ),
     scheduleConfirmedUntil: config.study?.scheduleConfirmedUntil ?? "",
     approvedCards: config.study?.approvedCards ?? [],
+    withdrawnResources: config.study?.withdrawnResources ?? [],
   };
 }
 
@@ -57,7 +60,7 @@ export default function StudySettingsPage() {
     <>
       <PageHeader
         title="Study tools"
-        description="Turn study features on or off, confirm the exam schedule they rely on and approve formula cards."
+        description="Turn study features on or off, confirm the exam schedule they rely on, approve formula cards and withdraw study links."
       />
       <RestartBanner />
       {error ? <p className="status err">{error}</p> : null}
@@ -132,7 +135,7 @@ export default function StudySettingsPage() {
             <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--warn-text)" }}>
               ⚠ {current.scheduleConfirmedUntil ? "This date has passed" : "No date is set"}
               , so subjects without an active lock show as “can’t confirm” and
-              reference cards stay hidden.
+              reference cards and study links stay hidden.
             </p>
           )}
         </div>
@@ -156,6 +159,13 @@ export default function StudySettingsPage() {
           approvedCards={current.approvedCards}
           onChange={(approvedCards) => setDraft({ ...current, approvedCards })}
         />
+
+        <ResourceLinkReview
+          withdrawn={current.withdrawnResources}
+          onChange={(withdrawnResources) => setDraft({ ...current, withdrawnResources })}
+        />
+
+        <ResourceUsage />
 
         <SaveActions
           saveBarRef={saveBarRef}
