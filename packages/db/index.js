@@ -69,6 +69,13 @@ const {
   normalizeExamLockingConfig,
 } = require("./src/examLockingConfig");
 const {
+  STUDY_FEATURES,
+  buildDefaultStudy,
+  isStudyFeatureEnabled,
+  isScheduleConfirmed,
+  normalizeStudyConfig,
+} = require("./src/studyConfig");
+const {
   MERGED_SUBCOMMAND_KEYS,
   migrateGuildConfigDocument,
   migrateGuildConfigInPlace,
@@ -148,6 +155,11 @@ module.exports = {
   EXAM_LOCKING_LIMITS,
   buildDefaultExamLocking,
   normalizeExamLockingConfig,
+  STUDY_FEATURES,
+  buildDefaultStudy,
+  isStudyFeatureEnabled,
+  isScheduleConfirmed,
+  normalizeStudyConfig,
   DEFAULT_QOTD_REMINDER_TEMPLATE,
   DEFAULT_MODMAIL_CATEGORIES,
   MERGED_SUBCOMMAND_KEYS,

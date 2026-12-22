@@ -1,6 +1,6 @@
 # Commands
 
-All 97 slash commands in the r/alevel bot, plus one message context menu ([Give Rep](#give-rep-message-context-menu)). There are **no prefix/text commands**.
+All 98 slash commands in the r/alevel bot, plus one message context menu ([Give Rep](#give-rep-message-context-menu)). There are **no prefix/text commands**.
 
 Commands are loaded at runtime from `commands/` and registered to Discord via `scripts/deploy-commands.js`.
 
@@ -11,7 +11,7 @@ Commands are loaded at runtime from `commands/` and registered to Discord via `s
 Three layers apply before a command executes:
 
 1. **Discord `setDefaultMemberPermissions`** — hides commands from users lacking Discord permission bits (e.g. `BanMembers`). Configurable per command in the dashboard under **Settings → Command visibility**; apply changes with **Sync to Discord**.
-2. **Custom role gate** (`GuildConfig.commandPermissions`) — user must have at least one listed role ID. Edited under **Settings → Commands**. Commands **not listed** are public (any member can use). [`/sticky`](#sticky), [`/xp-admin`](#xp-admin), [`/rep-admin`](#rep-admin) and [`/definition`](#definition) have a role gate and ephemeral setting **per subcommand** (keys like `sticky add`); their Discord permission bits apply to the whole command.
+2. **Custom role gate** (`GuildConfig.commandPermissions`) — user must have at least one listed role ID. Edited under **Settings → Commands**. Commands **not listed** are public (any member can use). [`/sticky`](#sticky), [`/xp-admin`](#xp-admin), [`/rep-admin`](#rep-admin), [`/definition`](#definition) and [`/study`](#study-1) have a role gate and ephemeral setting **per subcommand** (keys like `sticky add`); their Discord permission bits apply to the whole command.
 3. **Role hierarchy** (`systems/commands.js`) — moderation commands cannot target users with equal or higher roles.
 
 ### Role group abbreviations
@@ -812,6 +812,39 @@ Give Rep never reads the message text, so the `/privacy message-content` opt-out
 | `/sticky list` | `sticky-list.js` | List all sticky messages in this server | admin, dcHead, srMods |
 | `/sticky log` | `sticky-log.js` | View recent sticky moderation actions | admin, dcHead |
 | `/sticky resend` | `sticky-resend.js` | Force resend the sticky message | admin, dcHead, srMods |
+
+---
+
+## Study
+
+### `/study`
+
+| | |
+|---|---|
+| **File** | `commands/study/study.js` (routes to the files below) |
+| **Discord permissions** | None |
+| **Role access** | Set per subcommand; public by default |
+| **Dependencies** | `utils/studyPolicy.js`, `utils/studyStatus.js`, `systems/study.js`, `systems/ruleSync.js` |
+
+| Subcommand | File | Description |
+|---|---|---|
+| `/study status` | `status.js` | Check whether a subject can be discussed right now. Private by default |
+
+**Off by default.** Turn it on under **Settings → Study tools**. Until then it replies that the feature isn't on, with a link to the rules.
+
+- **`subject`** (optional, autocomplete by name or syllabus code) — defaults to the subject mapped to the current channel. Threads and forum posts use their parent channel. If the channel has no subject or several, or the input matches nothing, a menu asks which one. The menu keeps working after a bot restart.
+- The answer is one of:
+
+| Result | Meaning |
+|---|---|
+| 🔴 **Restricted right now** | An exam window, exam lock or manual `/lock` affects the subject. Applies in every channel |
+| 🟡 **Can't confirm right now** | The bot can't rule out a restriction. Members should treat the subject as restricted |
+| 🟢 **No restriction recorded** | Every check passed. Still warns against sharing papers that other time zones may be sitting |
+
+- The reply shows the last check time, the matching rule (found by the title "Examination Assistance", otherwise a link to <https://ralevel.com/legal/discord-regulations>) and how to reach modmail. It never shows channel or paper names, exam times, or whether an exam or a moderator caused the restriction.
+- `/lock-status` is still the staff view of locked channels.
+
+See [Study restrictions](systems.md#17-study-restrictions) for how the result is decided.
 
 ---
 

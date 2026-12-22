@@ -32,6 +32,8 @@
     "verify:mod-dm": "node scripts/verify-mod-dm.js",
     "verify:definitions": "node scripts/verify-definitions.js",
     "verify:exam-subjects": "node scripts/verify-exam-subjects.js",
+    "verify:study-policy": "node scripts/verify-study-policy.js",
+    "verify:study-status": "node scripts/verify-study-status.js",
     "verify:privileged-intents": "node scripts/verify-privileged-intents.js",
     "verify:privacy": "node scripts/verify-privacy.js",
     "verify:command-limits": "node scripts/verify-command-limits.js",

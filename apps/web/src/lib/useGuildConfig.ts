@@ -5,6 +5,7 @@ import type {
   DefinitionsConfig,
   ExamLockingConfig,
   ModPointsConfig,
+  StudyConfig,
 } from "@ralevel/db";
 
 export type GuildConfigData = {
@@ -106,6 +107,7 @@ export type GuildConfigData = {
   helper: { pingDelayMs: number };
   definitions: DefinitionsConfig;
   examLocking: ExamLockingConfig;
+  study: StudyConfig;
   qotd: {
     reminderTemplate: string;
   };

@@ -108,6 +108,7 @@ const {
   PermissionFlagsBits,
   EmbedBuilder,
 } = require("discord.js");
+const { PERMANENT_LOCKED_CHANNEL_IDS } = require("../../utils/permanentLocks");
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -128,47 +129,13 @@ module.exports = {
     const type = interaction.options.getString("type");
     const guild = interaction.guild;
 
-    // ---- PERMANENT LOCKED CHANNEL IDs FOR MAIN SERVER (NOT TESTING) ----
-    const permanentLocked = new Set([
-      "1122879003024433242",
-      "1122878155380768878",
-      "1122877792070144050",
-      "1352986228064256010",
-      "1232632535155085414",
-      "1114440989080297502",
-      "1122876796766007446",
-      "1232665332318081075",
-      "1233146542374912111",
-      "1325384293970870292",
-      "1232682048544571483",
-      "1351147208753545320",
-      "1127986149634359316",
-      "1117340250176503858",
-      "1408407184915562556",
-      "1116969076938514525",
-      "1114440288275026012",
-      "1117109381851512862",
-      "1327278764346052668",
-      "1122877056334708776",
-      "1429853336722473032",
-      "1128326309001572362",
-      "1127254095644864512",
-      "1122877636646027264",
-      "1352985842322247680",
-      "1122877184667811850",
-      "1130053463389257788",
-      "1114440128929210418",
-      "1122878396234481734",
-      "1232692954053742684",
-    ]);
-
     // ---- TEMPORARY LOCKED CHANNELS ----
     const lockableChannels = guild.channels.cache.filter(
       (ch) => ch.isTextBased() && ch.permissionOverwrites
     );
 
     const temporarilyLocked = lockableChannels.filter((channel) => {
-      if (permanentLocked.has(channel.id)) return false;
+      if (PERMANENT_LOCKED_CHANNEL_IDS.has(channel.id)) return false;
 
       const overwrite = channel.permissionOverwrites.resolve(
         guild.roles.everyone.id
@@ -196,7 +163,7 @@ module.exports = {
         inline: false,
       });
     } else if (type === "permanent") {
-      let permanentList = [...permanentLocked]
+      let permanentList = [...PERMANENT_LOCKED_CHANNEL_IDS]
         .map((id) => {
           const ch = guild.channels.cache.get(id);
           return ch ? `📌 <#${id}>` : `📌 [Deleted Channel: ${id}]`;

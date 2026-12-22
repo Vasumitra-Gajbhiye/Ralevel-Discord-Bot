@@ -5,6 +5,7 @@
 
 const { buildDefaultDefinitions } = require("./definitionsConfig");
 const { buildDefaultExamLocking } = require("./examLockingConfig");
+const { buildDefaultStudy } = require("./studyConfig");
 
 const ROLE_DEFS = [
   { key: "admin", label: "Admin", env: "ADMIN_ROLE_ID" },
@@ -291,6 +292,7 @@ const DEFAULT_COMMAND_DISCORD_PERMISSIONS = {
   xp: "ManageMessages",
   "my-xp": "",
   privacy: "",
+  study: "",
   "Give Rep": "",
 };
 
@@ -394,6 +396,7 @@ const DEFAULT_COMMAND_PERMISSIONS = {
   xp: ["admin", "dcHead", "srMods", "jrMods", "trialMods"],
   "my-xp": [],
   privacy: [],
+  "study status": [],
   "Give Rep": [],
 };
 
@@ -486,6 +489,7 @@ const DEFAULT_COMMAND_EPHEMERAL = {
   "sticky list": true,
   "sticky log": true,
   "sticky resend": true,
+  "study status": true,
   softban: false,
   "submit-cert-details": true,
   subreddit: false,
@@ -770,6 +774,7 @@ function buildDefaultGuildConfig(guildId) {
     },
     definitions: buildDefaultDefinitions(),
     examLocking: buildDefaultExamLocking(),
+    study: buildDefaultStudy(),
     qotd: {
       reminderTemplate: DEFAULT_QOTD_REMINDER_TEMPLATE,
     },

@@ -555,6 +555,70 @@ Direct changes are logged to the log channel (or the review channel when unset) 
 
 ---
 
+## 17. Study restrictions
+
+**Files:** `utils/studyPolicy.js` (decision), `packages/db/src/studyConfig.js` (settings), `systems/study.js` (`/study status` menu)
+
+**Purpose:** One read-only answer to "may this study feature show content for this subject right now?". It never writes lock records or changes channel permissions.
+
+```javascript
+const decision = await checkStudyAccess({
+  feature: "status",           // STUDY_FEATURES id
+  subject: "9702",             // subject ID, exact name or syllabus code of the *content*
+  guild: interaction.guild,
+});
+if (!decision.allowed) return reply(decision.displayReason);
+```
+
+Call it again for every autocomplete, button, modal and delayed action. Pass the subject of the requested content, not of the current channel, so asking in another channel can't get round a restriction.
+
+**Decision order** (`state` / internal `reason`):
+
+| # | Check | Result |
+|---|---|---|
+| 1 | Feature switch is off | `disabled` / `feature_disabled` |
+| 2 | Wrong guild, unknown or ambiguous subject, subject has no channels | `unavailable` / `wrong_guild`, `unknown_subject`, `no_channels` |
+| 3 | An active paper covers one of the subject's channels | `restricted` / `exam_paper` |
+| 4 | `@everyone` is denied Send Messages in one of its channels (manual `/lock`) | `restricted` / `channel_locked` |
+| 5 | MongoDB failed or took over 2 seconds | `unavailable` / `read_failed` |
+| 6 | Subject is disabled, or a mapped channel no longer exists | `unavailable` / `subject_disabled`, `channel_missing` |
+| 7 | An active paper only covers channels that no subject lists | `unavailable` / `unmapped_paper` |
+| 8 | Exam schedule isn't confirmed for today | `unavailable` / `schedule_unconfirmed` |
+| 9 | Nothing found | `unrestricted` / `none` |
+
+`displayReason` is safe for members. `reason` is for staff: when a subject becomes `unavailable` the bot logs `[study] Can't confirm status of "<subject>": <reason>` once per change.
+
+**When a paper is active** (`ExamPaper.status`):
+
+- `scheduled` — from `lockAt` until `unlockAt`, even if the lock sweeper is late
+- `locked` — until the sweeper releases it, even past `unlockAt`
+- `unlocked` before `unlockAt` — staff used **Force unlock**. This reopens the channel but other zones may still be sitting the paper, so it counts until `unlockAt`
+- `cancelled` — never. Use **Cancel** in Operations → Exam locking when a window doesn't apply
+
+**Limits to know about:**
+
+- A paper has channel IDs but no subject, so it affects every subject mapped to one of its channels. Give subjects separate channels if they shouldn't restrict each other.
+- `ExamPaper` doesn't link sittings of the same paper in different zones. Each window is judged alone, so a session's start and end times must run from the first zone's start to the last zone's end.
+- The permanently read-only channels in `utils/permanentLocks.js` don't count as manual locks. Any other mapped channel where `@everyone` can't send always shows as restricted.
+- Papers are cached for 10 seconds, so a dashboard change can take that long to show. Window start and end times are exact.
+
+**Dashboard: Settings → Study tools** (GuildConfig `study`)
+
+- **Features** — one switch per feature group, all off by default. Existing configs need no migration. Groups that aren't built yet can't be turned on.
+- **Schedule is complete up to and including** — the date (UTC) up to which every exam is entered in Exam locking. This is how staff confirm there is nothing missing, including between exam series. Without a current date, subjects with no active lock show as "can't confirm". At most one year ahead.
+
+**To enable `/study status`:**
+
+1. Map each subject to its channels in **Settings → Exam subjects**
+2. Enter the exams in **Operations → Exam locking**
+3. In **Settings → Study tools**, set the schedule date and turn on **Discussion status**
+
+**To disable:** turn off **Discussion status**. It stops within about 15 seconds. To hide `/study` from the command list too, restrict it in **Settings → Command visibility** and sync.
+
+**Verification:** `npm run verify:study-policy` and `npm run verify:study-status` (offline)
+
+---
+
 ## 12. Task display board
 
 **File:** `utils/taskDisplay.js`
