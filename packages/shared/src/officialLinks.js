@@ -1,5 +1,5 @@
 /**
- * Exam board pages that /study results links to. A checked-in snapshot: the bot
+ * Exam board pages that /study results and /study exams link to. A checked-in snapshot: the bot
  * never fetches these pages, it only gives out the links.
  *
  * Only add a link after opening it signed out and reading the page. Take the
@@ -7,7 +7,8 @@
  * link. Each publisher has exactly one host, so a Pearson link can never carry a
  * Cambridge label. Admins can withdraw a link in Settings → Study tools without a
  * deploy: IDs share that list with resourceCatalogue.js, so they must stay unique
- * across both. "Results guide" in docs/systems.md has the update steps.
+ * across both. "Results guide" and
+ * "Timetable finder" in docs/systems.md have the update steps.
  */
 const { CAMBRIDGE_THRESHOLDS } = require("./cambridgeThresholds");
 const { isResourceStale } = require("./resourceCatalogue");
@@ -22,7 +23,7 @@ const PUBLISHERS = {
 };
 
 // Which study feature shows the link
-const LINK_FEATURES = { results: "Results guide" };
+const LINK_FEATURES = { results: "Results guide", timetable: "Timetable finder" };
 
 /** "s26" -> "June 2026". j = January, m = March, s = June, w = the autumn series. */
 function describeSeries(series, publisher) {
@@ -182,7 +183,94 @@ const OTHER_RESULTS = [
   }),
 ];
 
-const OFFICIAL_LINKS = [...CAMBRIDGE_RESULTS, ...OTHER_RESULTS];
+/* ================= TIMETABLES ================= */
+
+// Boards revise timetables between results, so these are rechecked sooner.
+const TIMETABLE_STALE_DAYS = 45;
+const timetable = (fields) =>
+  officialLink({ feature: "timetable", staleAfterDays: TIMETABLE_STALE_DAYS, ...fields });
+
+const CAMBRIDGE_TIMETABLING =
+  "/exam-administration/cambridge-exams-officers-guide/phase-1-preparation/timetabling-exams";
+
+// `status` and `version` are what the document says about itself, on its cover and at
+// the bottom of its pages: "final", "provisional", or null if it doesn't say.
+const CAMBRIDGE_TIMETABLES = [
+  ["1", "766278-june-2027-zone-1-timetable"],
+  ["2", "766279-june-2027-zone-2-timetable"],
+  ["3", "766281-june-2027-zone-3-timetable"],
+  ["4", "766282-june-2027-zone-4-timetable"],
+  ["5", "766283-june-2027-zone-5-timetable"],
+  ["6", "766284-june-2027-zone-6-timetable"],
+  ["uk", "766280-june-2027-zone-3-uk-timetable"],
+].map(([zone, file]) =>
+  timetable({
+    id: `timetable-cambridge-s27-${zone}`,
+    publisher: "cambridge",
+    kind: "document",
+    series: "s27",
+    zone,
+    status: "final",
+    version: "Version 1, November 2026",
+    title: `June 2027 timetable, ${zone === "uk" ? "UK centres" : `zone ${zone}`}`,
+    path: `/Images/${file}.pdf`,
+  }),
+);
+
+const TIMETABLES = [
+  ...CAMBRIDGE_TIMETABLES,
+  timetable({
+    id: "timetable-cambridge",
+    publisher: "cambridge",
+    kind: "index",
+    title: "Exam timetables, every zone",
+    path: `${CAMBRIDGE_TIMETABLING}/exam-timetables/`,
+  }),
+  timetable({
+    id: "timetable-cambridge-zones",
+    publisher: "cambridge",
+    kind: "zones",
+    title: "Find your administrative zone",
+    path: `${CAMBRIDGE_TIMETABLING}/administrative-zone/`,
+  }),
+  timetable({
+    id: "timetable-cambridge-key-times",
+    publisher: "cambridge",
+    kind: "key-times",
+    title: "Key Times",
+    path: `${CAMBRIDGE_TIMETABLING}/key-times/`,
+  }),
+  timetable({
+    id: "timetable-pearson",
+    publisher: "pearson",
+    kind: "index",
+    title: "Exam timetables",
+    path: "/en/support/support-topics/exams/exam-timetables.html",
+  }),
+  timetable({
+    id: "timetable-pearson-start-times",
+    publisher: "pearson",
+    kind: "start-times",
+    title: "International start times",
+    path: "/en/support/support-topics/exams/exam-timetables/international-start-times.html",
+  }),
+  timetable({
+    id: "timetable-aqa",
+    publisher: "aqa",
+    kind: "index",
+    title: "Dates and timetables",
+    path: "/exams-administration/dates-and-timetables",
+  }),
+  timetable({
+    id: "timetable-ocr",
+    publisher: "ocr",
+    kind: "index",
+    title: "Key dates and timetables",
+    path: "/administration/key-dates-and-timetables/",
+  }),
+];
+
+const OFFICIAL_LINKS = [...CAMBRIDGE_RESULTS, ...OTHER_RESULTS, ...TIMETABLES];
 
 /* ================= CHECKS ================= */
 
@@ -224,6 +312,7 @@ module.exports = {
   LINK_FEATURES,
   OFFICIAL_LINKS,
   PUBLISHERS,
+  TIMETABLE_STALE_DAYS,
   describeSeries,
   getActiveOfficialLinks,
   isAllowedOfficialUrl,

@@ -1,5 +1,5 @@
 export type Publisher = "cambridge" | "pearson" | "aqa" | "ocr";
-export type OfficialLinkFeature = "results";
+export type OfficialLinkFeature = "results" | "timetable";
 export type OfficialLink = {
   id: string;
   feature: OfficialLinkFeature;
@@ -18,12 +18,20 @@ export type OfficialLink = {
   combinations?: string[];
   /** Rows that include AS marks from an earlier series, "41 51 84" */
   carriedForward?: string[];
+  /** Cambridge administrative zone of a timetable, "1" to "6", or "uk" */
+  zone?: string;
+  /** What a timetable says about itself, or null if it doesn't */
+  status?: "final" | "provisional" | null;
+  version?: string | null;
+  /** Days until the check counts as old, if it isn't the usual limit */
+  staleAfterDays?: number;
   published: boolean;
   /** YYYY-MM-DD the link was last opened and read */
   verifiedOn: string;
 };
 export declare const PUBLISHERS: Record<Publisher, { name: string; host: string }>;
 export declare const LINK_FEATURES: Record<OfficialLinkFeature, string>;
+export declare const TIMETABLE_STALE_DAYS: number;
 export declare const OFFICIAL_LINKS: OfficialLink[];
 export declare function describeSeries(series: string, publisher: string): string;
 export declare function isAllowedOfficialUrl(value: unknown, publisher: string): boolean;
@@ -33,6 +41,6 @@ export declare function getActiveOfficialLinks(
   links?: OfficialLink[],
 ): OfficialLink[];
 export declare function isOfficialLinkStale(
-  link: Pick<OfficialLink, "verifiedOn">,
+  link: Pick<OfficialLink, "verifiedOn" | "staleAfterDays">,
   now?: Date,
 ): boolean;
