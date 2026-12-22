@@ -33,6 +33,7 @@ All systems are initialized from `index.js`. There is no separate `events/` or `
 | Community answers | `systems/communityAnswers.js`, `utils/answer*.js`, `utils/publishedAnswers.js`, `utils/topicGaps.js`, `packages/db/src/communityAnswers.js` | **Reviewed answers** in the help queue, `/resource`, dashboard | MongoDB |
 | Results guide | `systems/study.js`, `utils/resultsGuide.js`, `packages/shared/src/officialLinks.js`, `resultsSubjects.js`, `cambridgeThresholds.js` | `/study results` + menus | Checked-in links |
 | Timetable finder | `systems/study.js`, `utils/timetableFinder.js`, `packages/shared/src/officialLinks.js` | `/study exams` + menus/buttons | Checked-in links |
+| Exam reminders | `systems/examReminders.js`, `utils/reminder*.js`, `packages/db/src/examReminders.js` | `/study reminders` + form/menus/buttons, 30s interval, member leave | MongoDB |
 | Channel directory | `systems/channelDirectory.js` | `ready` + channel create/update/delete (debounced 5s) | MongoDB |
 
 ---
@@ -48,6 +49,7 @@ All systems are initialized from `index.js`. There is no separate `events/` or `
 | Poll deadline sweeper | Adaptive (5 min idle cap) + 10s on startup | `deadline <= now` | `utils/pollSweeper.js` |
 | Report notices | 20s | A staff channel is set; case changed in the last hour | `reportNotices.js` |
 | Help queue sweep | 60s | Always; does only what the database says is due | `utils/helpSweeps.js` |
+| Exam reminders | 30s | The feature is on; `nextAt <= now` | `utils/reminderDelivery.js` |
 | Sticky `lastMessageId` flush | Debounced 5s | After sticky repost | `sticky.js` |
 | Sticky shutdown flush | `SIGINT` / `SIGTERM` | Process exit | `sticky.js` |
 
@@ -1046,6 +1048,56 @@ The zone and Key Times searches on Cambridge's site said "currently unavailable"
 Recheck timetables every month. After 45 days members see a warning on them. A series disappears by itself once it's over (June on 1 July, November on 1 December).
 
 **Verification:** `npm run verify:study-exams` (offline)
+
+---
+
+## 25. Exam reminders
+
+**Files:** `systems/examReminders.js` (form, menus, buttons and the interval), `utils/reminderActions.js` (each step and its checks), `utils/reminderMessages.js` (what members see), `utils/reminderTimes.js` (dates and time zones), `utils/reminderDelivery.js` (sending), `packages/db/src/examReminders.js` (every change to a reminder), `packages/db/src/reminderConfig.js` (alerts and limits)
+
+**Purpose:** a member enters an exam time their centre gave them and gets a DM before it. The bot never suggests a date, fills one in or signs anyone up. It uses nothing from exam locks or the timetable finder.
+
+**Time zones:** Node's built-in `Intl`. Only region/city names are taken, because short names such as IST mean several places. The moment is worked out when the reminder is saved. If a country changes its clocks after that, the member has to correct it.
+
+**When a DM is sent**
+
+| Alert | Sent | Skipped if it's later than |
+|---|---|---|
+| 1 day before | 24 hours before | 6 hours after that |
+| 1 hour before | 1 hour before | 20 minutes after that |
+
+**Delivery:** at most once, not exactly once.
+
+1. A sweep claims one due reminder in the database, so two bots can't take the same one.
+2. It checks that the member is still in the server and may use the command, whether the subject may be named, and that the feature is on.
+3. The last step before Discord is one database update that only works if the reminder still exists, isn't paused and wasn't changed. After it, that DM is never sent again.
+
+| What happens | Result |
+|---|---|
+| The bot stops, or the database or Discord fails, before step 3 | Another sweep takes it after 2 minutes, until it's too late |
+| Discord's answer is lost, or the bot stops after step 3 | Not sent again. The list says "may not have arrived" |
+| DMs are closed | Not sent again, nothing public. The list says so. The next alert is still tried |
+| Discord refuses it | Not sent again. The error name and code are logged |
+| Too late, or the member lost access | Skipped. The list says so |
+| The member left | The reminder is deleted |
+| Cancelled, paused, corrected or deleted after step 3 | One DM that was already on its way can still arrive |
+
+discord.js repeats a request that timed out. Each DM carries a nonce, so Discord drops the copy.
+
+**Restricted subjects:** the DM still goes, without the subject's name, when the subject is restricted or the exam schedule isn't confirmed.
+
+**Privacy**
+
+- Stored: user and server ID, the time, the time zone, the subject's ID, the choices and the last result. No name, centre, candidate number or notes.
+- Until **Turn on reminder** is pressed, the choice is only in the private preview.
+- Deleted when cancelled, a day after the exam, when the member leaves, and by `/privacy delete-my-data`. `/privacy status` explains what is kept in the same words for everyone, because its replies can be made public. `/study reminders` shows a member their own. MongoDB's own clean-up can take a minute or so more.
+- The dashboard doesn't show reminders. Logs get an error's name and code only, because Discord's and MongoDB's messages can hold the time and zone.
+
+**To enable:** turn on **Exam reminders** in **Settings → Study tools**. Role access is under **Settings → Commands** (`study reminders`).
+
+**To disable:** turn it off there. Within about 15 seconds its forms, menus and buttons stop, and so do waiting DMs. Saved reminders stay until a day after their exam, and members can still delete them with `/privacy delete-my-data`. If it's turned on again, DMs that are too late are skipped.
+
+**Verification:** `npm run verify:study-reminders` (offline, pretend clock, sends nothing)
 
 ---
 

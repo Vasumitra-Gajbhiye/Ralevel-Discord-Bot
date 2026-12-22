@@ -48,7 +48,7 @@ New IDs are generated via `utils/getNextSequenceId.js`, `utils/getNextPollId.js`
 
 ---
 
-## Collections (36 models)
+## Collections (37 models)
 
 ### `users` — User
 
@@ -761,6 +761,35 @@ Monthly totals of what students couldn't find. Holds no member IDs, searches, qu
 **Indexes:** `{ guildId: 1, month: -1, topicId: 1 }` (unique)
 
 **Written by:** `utils/topicGaps.js`, only while Community answers is on. **Read by:** dashboard **Operations → Community answers**. A failed count is logged and skipped.
+
+---
+
+### `examreminders` — ExamReminder
+
+**Model:** `models/examReminder.js`
+
+One exam a member entered with `/study reminders`. See [Exam reminders](systems.md#25-exam-reminders).
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `_id` | String | Random, 12 hex characters |
+| `guildId` / `userId` | String | Server and owner. Every change a member makes matches both |
+| `slot` | Number | 1 to 20. With its unique index this is the limit per member |
+| `startsAt` / `timeZone` | Date / String | The start they entered, and the zone they entered it in |
+| `subjectId` | String | Exam subject ID. Empty when they left it out |
+| `alerts` | [String] | `day`, `hour` or both |
+| `paused` | Boolean | Paused by the member |
+| `revision` | Number | Goes up with each change by the member; a save for an older one is refused |
+| `nextAlert` / `nextAt` | String / Date | The next DM; `null` when there are none left |
+| `claimToken` / `claimedAt` / `attemptedAt` | String / Date | Which sweep has it, since when, and when Discord was asked |
+| `lastResult` | String | `sent`, `closed`, `failed`, `unsure`, `skipped` or empty |
+| `expiresAt` | Date | One day after `startsAt` |
+
+**Indexes:** `{ userId: 1, guildId: 1, slot: 1 }` unique, `{ userId: 1, guildId: 1, startsAt: 1 }` unique, `{ guildId: 1, nextAt: 1 }`, `{ expiresAt: 1 }` TTL. Built when the bot or dashboard first connects. The collection is new, so there is nothing to index yet.
+
+**Written by:** `packages/db/src/examReminders.js` only
+
+**Deleted by:** the member cancelling it, at once; TTL one day after the exam; leaving the server; `/privacy delete-my-data`
 
 ---
 

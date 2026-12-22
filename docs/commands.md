@@ -890,7 +890,7 @@ Give Rep never reads the message text, so the `/privacy message-content` opt-out
 | **File** | `commands/study/study.js` (routes to the files below) |
 | **Discord permissions** | None |
 | **Role access** | Set per subcommand; public by default |
-| **Dependencies** | `utils/studyPolicy.js`, `utils/studyStatus.js`, `utils/studyReference.js`, `utils/studyElements.js`, `utils/studyFormulas.js`, `utils/resultsGuide.js`, `utils/timetableFinder.js`, `systems/study.js`, `systems/ruleSync.js` |
+| **Dependencies** | `utils/studyPolicy.js`, `utils/studyStatus.js`, `utils/studyReference.js`, `utils/studyElements.js`, `utils/studyFormulas.js`, `utils/resultsGuide.js`, `utils/timetableFinder.js`, `utils/reminder*.js`, `systems/study.js`, `systems/examReminders.js`, `systems/ruleSync.js` |
 
 | Subcommand | File | Description |
 |---|---|---|
@@ -900,8 +900,9 @@ Give Rep never reads the message text, so the `/privacy message-content` opt-out
 | `/study formula` | `formula.js` | Look up a formula, its symbols, units and source. Private by default |
 | `/study results` | `results.js` | Find official grade thresholds, grade boundaries or the UMS converter. Private by default |
 | `/study exams` | `exams.js` | Find the official exam timetable for a board and zone. Always private, whatever the dashboard says |
+| `/study reminders` | `reminders.js` | Get a DM before an exam, at a time the member enters. Always private, whatever the dashboard says |
 
-**Off by default.** Turn on **Discussion status**, **Reference cards**, **Results guide** and **Timetable finder** under **Settings → Study tools**. Until then the commands reply that the feature isn't on. Menus belong to the member who ran the command and keep working after a bot restart.
+**Off by default.** Turn on **Discussion status**, **Reference cards**, **Results guide**, **Timetable finder** and **Exam reminders** under **Settings → Study tools**. Until then the commands reply that the feature isn't on. Menus belong to the member who ran the command and keep working after a bot restart.
 
 #### `/study status`
 
@@ -977,6 +978,23 @@ See [Results guide](systems.md#23-results-guide) for the sources and how to add 
 - It works while subjects are restricted, because it never asks for a subject.
 
 See [Timetable finder](systems.md#24-timetable-finder).
+
+#### `/study reminders`
+
+No options. It opens the member's own list.
+
+1. **Add a reminder** opens a form: date, local start time, IANA time zone (such as `Asia/Kolkata`) and an optional subject from the server's exam subjects. Nothing is suggested, and there is no free text.
+2. If something doesn't fit, the reply says what and **Fix it** reopens the form with everything still filled in. A city such as `london` gives a menu of full names. A time the clocks skip is refused, and one that happens twice asks which.
+3. The preview shows the centre's local time, the same moment as a Discord timestamp and when the DMs will come: 1 day before, 1 hour before or both.
+4. **Turn on reminder** saves it. Nothing is saved before that.
+
+- Choosing one in the list lets the member **Change**, **Pause**, **Resume** or **Cancel** it. Cancelling deletes it at once.
+- Up to 20 per member, at most a year ahead. Deleted a day after the exam.
+- Only by DM. If one doesn't get through, nothing is posted anywhere else and the list says so.
+- Every step says that the member entered the time and that the centre comes first.
+- Members who lose access to the command get no more DMs from it.
+
+See [Exam reminders](systems.md#25-exam-reminders).
 
 ### `/resource`
 
@@ -1112,9 +1130,9 @@ Task commands are channel-scoped — they only work in `GRAPHIC_CHANNEL`, `DEV_C
 | **Role access** | Public |
 | **Dependencies** | `UserPrivacy` model, `utils/contentOptOut.js`, `utils/deleteUserData.js`; links to `https://ralevel.com/legal/ralevel-bot/privacy-policy` |
 
-- **`status`** — shows the opt-out setting and what the bot stores about the member: XP and message count (including pending XP in Redis), reputation, rep-grant records, poll votes, their privacy preferences and what is kept about help questions and suggested answers. It explains how private reports are stored in the same words for everyone, and never says whether this member has sent one, because `/privacy` replies can be made public in the dashboard.
+- **`status`** — shows the opt-out setting and what the bot stores about the member: XP and message count (including pending XP in Redis), reputation, rep-grant records, poll votes, their privacy preferences and what is kept about exam reminders, help questions and suggested answers. It explains how private reports are stored in the same words for everyone, and never says whether this member has sent one, because `/privacy` replies can be made public in the dashboard.
 - **`message-content`** — `off` opts the member out: the bot stops reading the member's message text for reputation thank-you detection and sticky line counting (see [Systems](systems.md#4-reputation-system)). It does not apply to modmail / moderator DM relays (the member or staff is explicitly sending that message through the bot) or moderation tools such as `/purge` filters. XP counting never reads message text. `on` turns reading back on.
-- **`delete-my-data`** — Confirm / Cancel buttons scoped to the member, expiring after 60 seconds. On confirm, deletes the member's `User` document (XP, message count), `Reputation` document, `RepGrant` records they gave or received, `PollVote` documents (and legacy votes embedded on `Poll`), `XpFlushGrant` ledger rows, records of help questions they asked (and their ID on ones they helped with), answers they suggested that were never approved (and their ID on approved ones, whose text stays), their ID in every private report (`ReportCase`) and pending XP in Redis (`HDEL` from `xp:pending:<guildId>`, `xp:boosters:<guildId>` and any orphaned `xp:draining*` hashes). Removes rank and reputation tier roles when those features are on. Keeps the `UserPrivacy` preference. The report cases themselves stay, with the same count. Does **not** delete moderation records (including reports about the member's own messages), modmail tickets, confessions, certificates, XP bans or rep bans. Members are pointed to modmail for those.
+- **`delete-my-data`** — Confirm / Cancel buttons scoped to the member, expiring after 60 seconds. On confirm, deletes the member's `User` document (XP, message count), `Reputation` document, `RepGrant` records they gave or received, `PollVote` documents (and legacy votes embedded on `Poll`), `XpFlushGrant` ledger rows, records of help questions they asked (and their ID on ones they helped with), answers they suggested that were never approved (and their ID on approved ones, whose text stays), their exam reminders, their ID in every private report (`ReportCase`) and pending XP in Redis (`HDEL` from `xp:pending:<guildId>`, `xp:boosters:<guildId>` and any orphaned `xp:draining*` hashes). Removes rank and reputation tier roles when those features are on. Keeps the `UserPrivacy` preference. The report cases themselves stay, with the same count. Does **not** delete moderation records (including reports about the member's own messages), modmail tickets, confessions, certificates, XP bans or rep bans. Members are pointed to modmail for those.
   - Once per 24 hours per member (`UserPrivacy.dataDeletedAt`)
   - Takes the XP flush lock while deleting. If a flush is running, nothing is deleted and the member is asked to retry in a minute
   - Logs one line to the console: user ID and counts of what was deleted, no content. It doesn't mention reports, since that would show who had sent one. It deliberately skips `logModAction`, which would write a `ModLog` entry into the member's moderation history

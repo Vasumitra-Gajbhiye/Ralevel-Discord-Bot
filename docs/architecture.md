@@ -203,6 +203,7 @@ Separate modules each register `interactionCreate` and self-filter:
 | `systems/reports.js` | **Report privately** menu and buttons |
 | `systems/helpQueue.js` | `/helper` form, preview, question card and queue |
 | `systems/communityAnswers.js` | Suggesting reviewed answers from the queue |
+| `systems/examReminders.js` | Form, menus and buttons of `/study reminders` |
 
 There is no central interaction router (unlike messages).
 
@@ -285,6 +286,7 @@ No cron library. All scheduling uses `setInterval` / `setTimeout` with IST timez
 | Poll sweeper | Adaptive (5 min idle cap) + 10s startup | `deadline <= now` | `utils/pollSweeper.js` |
 | Report notices | 20s | Staff channel set; new, reopened or escalated case | `reportNotices.js` |
 | Help queue sweep | 60s | Unfinished postings, lapsed claims, 24-hour check, exam locks | `utils/helpSweeps.js` |
+| Exam reminders | 30s | Feature is on; `nextAt <= now` | `utils/reminderDelivery.js` |
 | Sticky flush | Debounced 5s | After sticky repost | `sticky.js` |
 
 ---
