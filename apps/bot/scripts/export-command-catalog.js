@@ -58,6 +58,9 @@ function exportCommandCatalog() {
           .map((option) => `${payload.name} ${option.name}`);
       }
 
+      // The dashboard shows these as private and can't change it.
+      if (command.alwaysPrivate) entry.alwaysPrivate = true;
+
       commands.push(entry);
     }
   }
