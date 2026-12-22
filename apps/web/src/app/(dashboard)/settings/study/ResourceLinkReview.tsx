@@ -1,6 +1,12 @@
 "use client";
 
 import {
+  LINK_FEATURES,
+  OFFICIAL_LINKS,
+  PUBLISHERS,
+  isOfficialLinkStale,
+} from "@ralevel/shared/officialLinks";
+import {
   RESOURCES,
   RESOURCE_KINDS,
   STALE_AFTER_DAYS,
@@ -15,20 +21,49 @@ type Props = {
   onChange: (withdrawn: string[]) => void;
 };
 
-/** Lets an admin hide a broken or wrong /resource link without a deploy. */
+type Row = {
+  id: string;
+  title: string;
+  url: string;
+  publisher: string;
+  verifiedOn: string;
+  stale: boolean;
+};
+
+const GROUPS: { name: string; links: Row[] }[] = [
+  ...Object.values(STUDY_COURSES).map((course) => ({
+    name: `${course.name} ${course.code}`,
+    links: RESOURCES.filter((r) => r.course === course.code).map((r) => ({
+      ...r,
+      title: `${getResourceTitle(r)} (${RESOURCE_KINDS[r.kind]})`,
+      stale: isResourceStale(r),
+    })),
+  })),
+  ...Object.entries(LINK_FEATURES).map(([feature, label]) => ({
+    name: `${label} (exam boards)`,
+    links: OFFICIAL_LINKS.filter((l) => l.feature === feature).map((l) => ({
+      ...l,
+      publisher: PUBLISHERS[l.publisher].name,
+      stale: isOfficialLinkStale(l),
+    })),
+  })),
+];
+const ALL_LINKS = GROUPS.flatMap((group) => group.links);
+
+/** Lets an admin hide a broken or wrong study link without a deploy. */
 export function ResourceLinkReview({ withdrawn, onChange }: Props) {
-  const hidden = RESOURCES.filter((r) => withdrawn.includes(r.id)).length;
-  const stale = RESOURCES.filter((r) => isResourceStale(r)).length;
+  const hidden = ALL_LINKS.filter((l) => withdrawn.includes(l.id)).length;
+  const stale = ALL_LINKS.filter((l) => l.stale).length;
 
   return (
     <div className="card stack">
       <div>
         <h3 style={{ margin: 0, fontSize: "1rem" }}>
-          Study links ({RESOURCES.length - hidden} of {RESOURCES.length} shown)
+          Study links ({ALL_LINKS.length - hidden} of {ALL_LINKS.length} shown)
         </h3>
         <p className="muted" style={{ margin: "0.35rem 0 0", fontSize: "0.85rem" }}>
-          The links /resource can give out. Untick one that is broken or wrong to hide it
-          everywhere, including in menus that are already open.
+          The links /resource and /study can give out. Untick one that is broken or wrong to
+          hide it everywhere, including in menus that are already open.
         </p>
       </div>
       {stale > 0 ? (
@@ -37,13 +72,12 @@ export function ResourceLinkReview({ withdrawn, onChange }: Props) {
           {STALE_AFTER_DAYS} days. Members see a warning on them.
         </p>
       ) : null}
-      {Object.values(STUDY_COURSES).map((course) => {
-        const links = RESOURCES.filter((r) => r.course === course.code);
-        const off = links.filter((r) => withdrawn.includes(r.id)).length;
+      {GROUPS.map(({ name, links }) => {
+        const off = links.filter((l) => withdrawn.includes(l.id)).length;
         return (
-          <details key={course.code}>
+          <details key={name}>
             <summary>
-              {course.name} {course.code} ({links.length} links
+              {name} ({links.length} links
               {off > 0 ? `, ${off} hidden` : ""})
             </summary>
             <div className="stack" style={{ gap: "0.5rem", marginTop: "0.75rem" }}>
@@ -66,9 +100,7 @@ export function ResourceLinkReview({ withdrawn, onChange }: Props) {
                     }
                   />
                   <div style={{ minWidth: 0 }}>
-                    <label htmlFor={`show-${link.id}`}>
-                      {getResourceTitle(link)} ({RESOURCE_KINDS[link.kind]})
-                    </label>
+                    <label htmlFor={`show-${link.id}`}>{link.title}</label>
                     <div className="muted" style={{ fontSize: "0.85rem" }}>
                       <a href={link.url} target="_blank" rel="noreferrer">
                         Open link
