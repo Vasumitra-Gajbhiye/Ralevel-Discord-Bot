@@ -26,6 +26,7 @@ const LIVE = ["approved", "published"];
 const CONTENT_KEYS = ["title", "explanation", "misconception", "source", "topicId", "years", "reviewBy"];
 
 const pickContent = (answer) => Object.fromEntries(CONTENT_KEYS.map((key) => [key, answer[key]]));
+const toSaved = ({ answerNo }) => ({ ok: true, answerNo });
 const isSameContent = (a, b) => CONTENT_KEYS.every((key) => a[key] === b[key]);
 
 /** Content that skipped the caller's checks is a bug. Doesn't say what was in it. */
@@ -39,12 +40,13 @@ function requireContent(raw, now) {
 
 /**
  * Save a suggestion for review. The preview ID means sending it twice saves once.
- * @returns {Promise<{ ok: true, answerNo: number } | { ok: false, problem: "tooMany" }>}
+ * @returns {Promise<{ ok: true, answerNo: number } | { ok: false, problem: "tooMany" | "alreadySent" }>}
  */
 async function nominateAnswer({ guildId, previewId, nominatorId, origin, redditUrl = "", content, now = new Date() }) {
   const text = requireContent(content, now);
   const existing = await CommunityAnswer.findOne({ previewId }).lean();
-  if (existing) return { ok: true, answerNo: existing.answerNo };
+  // Changed text would be lost without a word if this counted as sent.
+  if (existing) return isSameContent(existing, text) ? toSaved(existing) : { ok: false, problem: "alreadySent" };
 
   const waiting = await CommunityAnswer.countDocuments({ guildId, nominatorId, status: { $in: WAITING } });
   if (waiting >= ANSWER_MAX_WAITING) return { ok: false, problem: "tooMany" };
@@ -77,8 +79,7 @@ async function nominateAnswer({ guildId, previewId, nominatorId, origin, redditU
     return { ok: true, answerNo: seq };
   } catch (err) {
     if (err?.code !== 11000) throw err;
-    const { answerNo } = await CommunityAnswer.findOne({ previewId }).lean();
-    return { ok: true, answerNo };
+    return toSaved(await CommunityAnswer.findOne({ previewId }).lean());
   }
 }
 

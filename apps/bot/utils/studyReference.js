@@ -34,15 +34,17 @@ function courseLabel(code) {
 }
 
 /**
- * Restrictions for a course ("9701"). Uses the exam subject with that syllabus
- * code, or else the one named after the course ("Chemistry").
+ * The exam subject of a course ("9701"): the one with that syllabus code, or else
+ * the one named after the course ("Chemistry").
  */
+const findCourseSubject = (course) =>
+  findStudySubject(course) ?? findStudySubject(STUDY_COURSES[course].name);
+
+/** Restrictions for a course ("9701"). */
 function checkCourseAccess(course, guild, feature = REFERENCE_FEATURE) {
-  const subject =
-    findStudySubject(course) ?? findStudySubject(STUDY_COURSES[course].name);
   return checkStudyAccess({
     feature,
-    subject: subject?.id ?? course,
+    subject: findCourseSubject(course)?.id ?? course,
     guild,
   });
 }
@@ -92,6 +94,7 @@ module.exports = {
   OTHER_BOARDS,
   plain,
   courseLabel,
+  findCourseSubject,
   checkCourseAccess,
   buildNotice,
   buildDisabledMessage,

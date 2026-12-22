@@ -329,6 +329,26 @@ async function listHelpQueue({
   return { items, total, lateCount };
 }
 
+/** Solved questions of these subjects in these channels, latest first. */
+async function listSolvedQuestions({ guildId, channelIds, subjectIds, page = 1, pageSize = 8 }) {
+  const filter = {
+    guildId,
+    status: "solved",
+    channelId: { $in: channelIds },
+    subjectId: { $in: subjectIds },
+  };
+  const [items, total] = await Promise.all([
+    HelpQuestion.find(filter)
+      // Set when it was solved, always the same time ahead
+      .sort({ expiresAt: -1, questionNo: -1 })
+      .skip((page - 1) * pageSize)
+      .limit(pageSize)
+      .lean(),
+    HelpQuestion.countDocuments(filter),
+  ]);
+  return { items, total };
+}
+
 /* ================= DUE WORK ================= */
 
 /** Claims nobody replied on in time. Not while the thread is locked: they can't reply. */
@@ -432,6 +452,7 @@ module.exports = {
   reopenQuestion,
   closeDeleted,
   listHelpQueue,
+  listSolvedQuestions,
   listLapsedClaims,
   expireClaim,
   listUnanswered,

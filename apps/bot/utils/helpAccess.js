@@ -4,6 +4,7 @@
  */
 const { ChannelType, PermissionFlagsBits } = require("discord.js");
 const { HelperRole } = require("@ralevel/db");
+const { STUDY_COURSES } = require("@ralevel/shared/studySources");
 const { memberRoleIds } = require("./definitions");
 const { resolveRoleKeys, tryGetGuildConfig } = require("./guildConfigStore");
 const {
@@ -13,6 +14,7 @@ const {
   subjectsForChannel,
   withTimeout,
 } = require("./studyPolicy");
+const { findCourseSubject } = require("./studyReference");
 
 const HELP_FEATURE = "helpQueue";
 const HELPER_SETTING_KEY = "helper";
@@ -133,6 +135,13 @@ async function getHelpChannelIds(member, guild) {
     .map((m) => m.channelId);
 }
 
+/** Courses with an approved topic list ("9702") that use any of these channels. */
+function getHelperCourses(channelIds) {
+  return Object.keys(STUDY_COURSES).filter((course) =>
+    findCourseSubject(course)?.channels.some((c) => channelIds.includes(c.id)),
+  );
+}
+
 /** A channel where the member can ask about one of these courses ("9702"), or null. */
 async function findAskChannelId({ course, member, guild }) {
   for (const { id } of findStudySubject(course)?.channels ?? []) {
@@ -151,5 +160,6 @@ module.exports = {
   isHelpStaff,
   canHelp,
   getHelpChannelIds,
+  getHelperCourses,
   findAskChannelId,
 };

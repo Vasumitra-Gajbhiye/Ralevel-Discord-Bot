@@ -35,7 +35,13 @@ const {
   questionLabel,
 } = require("./helpMessages");
 const { fetchActiveThread, getSubjectName, refreshCard } = require("./helpThreads");
-const { STUDY_STATES, checkStudyAccess, getStudySubjects } = require("./studyPolicy");
+const { ANSWER_FEATURE } = require("./publishedAnswers");
+const {
+  STUDY_STATES,
+  checkStudyAccess,
+  getStudySubjects,
+  isStudyFeatureEnabled,
+} = require("./studyPolicy");
 
 const NOT_TRACKED =
   "❌ This question isn't tracked anymore. The thread still works, or ask again with `/helper`.";
@@ -213,6 +219,7 @@ async function openQueue(interaction, { filter = "_all", page = 1 } = {}) {
     ...list,
     subjects: getStudySubjects().filter((s) => s.channels.some((c) => channelIds.includes(c.id))),
     askChannelId: isHelpChannel(homeId) ? homeId : null,
+    showAnswers: isStudyFeatureEnabled(HELP_FEATURE) && isStudyFeatureEnabled(ANSWER_FEATURE),
     now,
   });
 }
