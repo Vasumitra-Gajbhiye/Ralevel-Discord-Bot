@@ -3,7 +3,7 @@
  * and "9708 paper 2". Cambridge only: other boards number papers differently,
  * so they need their own parser.
  */
-const { PAPER_SERIES } = require("@ralevel/shared/resourceCatalogue");
+const { PAPER_SERIES } = require("./resourceCatalogue");
 
 // How many papers each course has: 9702 is Papers 1 to 5, 9708 is Papers 1 to 4.
 const PAPER_COUNTS = { 9701: 5, 9702: 5, 9708: 4 };
@@ -114,4 +114,26 @@ function isSeriesOver(series, year, now) {
   return now.getTime() >= Date.UTC(year, SERIES_OVER_FROM_MONTH[series], 1);
 }
 
-module.exports = { PAPER_COUNTS, parseCambridgePaper, describePaper, isSeriesOver };
+// Further ahead than this is a number in the text, like "w50", not a series.
+const MAX_YEARS_AHEAD = 3;
+
+/** Whether a longer text names an exam series whose papers can't be public yet. */
+function mentionsUnreleasedPaper(text, now = new Date()) {
+  let rest = String(text ?? "").normalize("NFKC").toLowerCase();
+  const lastYear = now.getUTCFullYear() + MAX_YEARS_AHEAD;
+  for (;;) {
+    const { paper, rest: next } = parseCambridgePaper(rest);
+    if (!paper?.series) return false;
+    const { series, year } = paper;
+    if (year && year <= lastYear && !isSeriesOver(series, year, now)) return true;
+    rest = next;
+  }
+}
+
+module.exports = {
+  PAPER_COUNTS,
+  parseCambridgePaper,
+  describePaper,
+  isSeriesOver,
+  mentionsUnreleasedPaper,
+};

@@ -4,7 +4,7 @@
  */
 const { getResourceTitle } = require("@ralevel/shared/resourceCatalogue");
 const { STUDY_COURSES } = require("@ralevel/shared/studySources");
-const { PAPER_COUNTS, isSeriesOver, parseCambridgePaper } = require("./cambridgePapers");
+const { PAPER_COUNTS, isSeriesOver, parseCambridgePaper } = require("@ralevel/shared/cambridgePapers");
 const { COURSE_WORDS, OTHER_BOARDS, plain } = require("./studyReference");
 
 const RESOURCE_COURSES = Object.keys(STUDY_COURSES);

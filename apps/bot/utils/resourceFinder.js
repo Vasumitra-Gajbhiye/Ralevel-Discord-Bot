@@ -12,7 +12,7 @@ const {
   isResourceStale,
 } = require("@ralevel/shared/resourceCatalogue");
 const { STUDY_COURSES } = require("@ralevel/shared/studySources");
-const { PAPER_COUNTS, describePaper } = require("./cambridgePapers");
+const { PAPER_COUNTS, describePaper } = require("@ralevel/shared/cambridgePapers");
 const { truncate } = require("./definitions");
 const { tryGetGuildConfig } = require("./guildConfigStore");
 const { findAskChannelId } = require("./helpAccess");

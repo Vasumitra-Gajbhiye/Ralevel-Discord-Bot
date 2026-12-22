@@ -944,7 +944,7 @@ See [Reference cards](systems.md#18-reference-cards) for sources and how to revi
 | **Description** | Find study links, released past papers and mark schemes |
 | **Discord permissions** | None |
 | **Role access** | Public by default. Replies are always private, whatever the dashboard says |
-| **Dependencies** | `utils/resourceFinder.js`, `utils/resourceSearch.js`, `utils/cambridgePapers.js`, `utils/resourceStats.js`, `systems/study.js` (menus and buttons) |
+| **Dependencies** | `utils/resourceFinder.js`, `utils/resourceSearch.js`, `packages/shared/src/cambridgePapers.js`, `utils/resourceStats.js`, `systems/study.js` (menus and buttons) |
 
 **Off by default.** Turn on **Resource finder** under **Settings → Study tools**. Covers Cambridge Chemistry 9701, Physics 9702 and Economics 9708.
 

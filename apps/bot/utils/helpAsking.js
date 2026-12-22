@@ -4,7 +4,7 @@
  * (systems/helpQueue.js).
  */
 const { HELP_MAX_OPEN, countOpenQuestions } = require("@ralevel/db");
-const { isSeriesOver, parseCambridgePaper } = require("./cambridgePapers");
+const { isSeriesOver, parseCambridgePaper } = require("@ralevel/shared/cambridgePapers");
 const { HELP_FEATURE, checkAsk } = require("./helpAccess");
 const {
   buildPreview,

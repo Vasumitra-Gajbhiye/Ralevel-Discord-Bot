@@ -53,6 +53,10 @@
       "types": "./src/cambridgeSyllabuses.d.ts",
       "default": "./src/cambridgeSyllabuses.js"
     },
+    "./cambridgePapers": {
+      "types": "./src/cambridgePapers.d.ts",
+      "default": "./src/cambridgePapers.js"
+    },
     "./elements": {
       "types": "./src/elements.d.ts",
       "default": "./src/elements.js"
@@ -68,6 +72,10 @@
     "./studySources": {
       "types": "./src/studySources.d.ts",
       "default": "./src/studySources.js"
+    },
+    "./studyTopics": {
+      "types": "./src/studyTopics.d.ts",
+      "default": "./src/studyTopics.js"
     }
   }
 }

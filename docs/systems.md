@@ -27,7 +27,7 @@ All systems are initialized from `index.js`. There is no separate `events/` or `
 | Modmail | `systems/modmail.js` | Called by router + `/close-ticket` / blacklist commands | MongoDB |
 | Moderator DMs | `systems/modDm.js` | Called by router + `/dm` / `/close-dm` + buttons | MongoDB |
 | Definitions | `systems/definitions.js`, `utils/definitions.js`, `utils/definitionActions.js` | `/define` family + buttons/modals | MongoDB |
-| Resource finder | `systems/study.js`, `utils/resourceFinder.js`, `utils/resourceSearch.js`, `utils/cambridgePapers.js` | `/resource` + menus/buttons | Checked-in catalogue, MongoDB totals |
+| Resource finder | `systems/study.js`, `utils/resourceFinder.js`, `utils/resourceSearch.js`, `packages/shared/src/cambridgePapers.js` | `/resource` + menus/buttons | Checked-in catalogue, MongoDB totals |
 | Private reports | `systems/reports.js`, `systems/reportNotices.js`, `utils/privateReports.js`, `packages/db/src/reportCases.js` | **Report privately** + menus/buttons, 20s interval, dashboard | MongoDB |
 | Help queue | `systems/helpQueue.js`, `utils/help*.js`, `packages/db/src/helpQuestions.js` | `/helper`, **Mark solved**, buttons/forms, called by router, 60s interval | MongoDB |
 | Channel directory | `systems/channelDirectory.js` | `ready` + channel create/update/delete (debounced 5s) | MongoDB |
@@ -685,7 +685,7 @@ When Cambridge publishes a new syllabus, add it to `STUDY_SOURCES` and update `v
 
 ## 19. Resource finder
 
-**Files:** `utils/resourceFinder.js` (lookups and messages), `utils/resourceSearch.js` (matching), `utils/cambridgePapers.js` (paper references), `utils/resourceStats.js` (totals), `systems/study.js` (menus and buttons), and the links in `packages/shared/src/resourceCatalogue.js`
+**Files:** `utils/resourceFinder.js` (lookups and messages), `utils/resourceSearch.js` (matching), `packages/shared/src/cambridgePapers.js` (paper references), `utils/resourceStats.js` (totals), `systems/study.js` (menus and buttons), and the links in `packages/shared/src/resourceCatalogue.js`
 
 **Purpose:** `/resource` answers with a link someone has opened and read, or says it has none. Searching never calls another website or an AI service.
 

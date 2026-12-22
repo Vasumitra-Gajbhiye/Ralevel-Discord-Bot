@@ -28,7 +28,7 @@ const {
   paperRecord,
 } = require("@ralevel/shared/resourceCatalogue");
 const { STUDY_COURSES, STUDY_SOURCES } = require("@ralevel/shared/studySources");
-const { isSeriesOver, parseCambridgePaper } = require("../utils/cambridgePapers");
+const { isSeriesOver, parseCambridgePaper } = require("@ralevel/shared/cambridgePapers");
 const { setGuildConfig } = require("../utils/guildConfigStore");
 const { lookupResource } = require("../utils/resourceFinder");
 const {
