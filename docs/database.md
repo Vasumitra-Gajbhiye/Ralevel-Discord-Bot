@@ -569,7 +569,7 @@ Live (approved) glossary entries. Pending changes are in `definitionrequests`.
 | `termKey` | String | Normalised term (lowercase, single spaces), set automatically |
 | `definition` | String | Definition text (max 1000) |
 | `chapter` / `topic` | String | Optional, free text |
-| `authorId` / `authorTag` | String | Credited author |
+| `authorId` / `authorTag` | String | Credited author. Empty once they used `/privacy delete-my-data` |
 | `contributors` | Array | `{ userId, userTag, at }` for applied improvements (never the author) |
 | `revision` | Number | Bumped on every content change; used to detect stale edit suggestions |
 | `views` | Number | `/define` lookups, used to rank suggestions |
@@ -621,7 +621,7 @@ Monthly `/resource` totals. Holds no member IDs, search text or links, so `/priv
 | `proposed` | Object | `{ term, definition, chapter, topic }` requested (create/edit); replaced by the reviewer's version after **Edit & approve** |
 | `original` | Object | Snapshot of the definition when requested (edit/delete) |
 | `note` | String | What changed (edit) or why to remove it (delete) |
-| `requesterId` / `requesterTag` | String | Who asked |
+| `requesterId` / `requesterTag` | String | Who asked. Empty once they used `/privacy delete-my-data` |
 | `reviewerId` / `reviewerTag` / `reviewedAt` | String / Date | Who decided and when |
 | `rejectReason` | String | Optional reason sent to the requester |
 | `reviewerEdited` | Boolean | Approved via **Edit & approve** |

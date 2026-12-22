@@ -92,6 +92,7 @@ const answerConfig = require("./src/answerConfig");
 const communityAnswers = require("./src/communityAnswers");
 const reminderConfig = require("./src/reminderConfig");
 const examReminders = require("./src/examReminders");
+const definitionCredits = require("./src/definitionCredits");
 const {
   MERGED_SUBCOMMAND_KEYS,
   migrateGuildConfigDocument,
@@ -195,6 +196,7 @@ module.exports = {
   ...communityAnswers,
   ...reminderConfig,
   ...examReminders,
+  ...definitionCredits,
   DEFAULT_QOTD_REMINDER_TEMPLATE,
   DEFAULT_MODMAIL_CATEGORIES,
   MERGED_SUBCOMMAND_KEYS,

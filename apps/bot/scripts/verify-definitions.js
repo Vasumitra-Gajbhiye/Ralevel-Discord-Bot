@@ -7,6 +7,7 @@ const {
   DefinitionRequest,
   ExamPaper,
   buildDefaultStudy,
+  deleteDefinitionCredits,
   normalizeTermKey,
   normalizeDefinitionExtras,
   normalizeDefinitionsConfig,
@@ -16,6 +17,7 @@ const actions = require("../utils/definitionActions");
 const definitionsSystem = require("../systems/definitions");
 const { setGuildConfig, tryGetGuildConfig } = require("../utils/guildConfigStore");
 const { clearPaperCache } = require("../utils/studyPolicy");
+const { fakeCollection } = require("./helpers/fakeCollection");
 
 const ROLE = {
   admin: "100000000000000001",
@@ -1014,6 +1016,59 @@ async function testCardAccess() {
   });
 }
 
+/** Last, because it replaces both collections. */
+async function testDeletedMembersLoseTheirCredits() {
+  const live = fakeCollection(Definition, { unique: [["definitionId"]] });
+  const requests = fakeCollection(DefinitionRequest, { unique: [["requestId"]] });
+  const others = [{ userId: USER.head, userTag: "head" }];
+  const me = { userId: USER.member, userTag: "member" };
+  await Definition.create(physicsDef({ definitionId: 1, authorId: USER.member, authorTag: "member", contributors: others }));
+  await Definition.create(physicsDef({ definitionId: 2, contributors: [me, ...others], lastEditedById: USER.member }));
+  await Definition.create(physicsDef({ definitionId: 3, contributors: others, lastEditedById: USER.head }));
+  const untouched = structuredClone(live.docs[2]);
+  const request = (requestId, type, extra) =>
+    DefinitionRequest.create({
+      requestId, type, subjectId: "physics", requesterId: USER.member, requesterTag: "member",
+      proposed: { term: `Term ${requestId}`, definition: "Text.", chapter: "", topic: "" }, ...extra,
+    });
+  await request(1, "create");
+  await request(2, "edit", { definitionId: 3, baseRevision: 3 });
+  await request(3, "create", { status: "approved", requesterId: USER.helper, requesterTag: "helper", reviewerId: USER.member, reviewerTag: "member" });
+
+  await deleteDefinitionCredits(USER.member);
+  const [first, second, third] = live.docs;
+  assert(first.authorId === "" && first.authorTag === "", "the author's ID and name go");
+  assert(first.definition === physicsDef().definition && first.revision === 3, "the definition stays as it was");
+  assert(second.authorId === USER.helper && second.lastEditedById === null, "only their own ID goes");
+  assert(second.contributors.length === 1 && second.contributors[0].userId === USER.head, "other names stay");
+  assert(JSON.stringify(third) === JSON.stringify(untouched), "other people's definitions aren't touched");
+  assert(requests.docs.slice(0, 2).every((r) => r.requesterId === "" && r.requesterTag === ""), "suggestions lose the name too");
+  assert(requests.docs[2].requesterId === USER.helper && requests.docs[2].reviewerTag === "member", "reviews are staff work");
+  assert(definitions.formatCredits(first) === `Added by a member\nImproved by <@${USER.head}>`, "the card still reads well");
+  assert(JSON.stringify(definitions.buildReviewEmbed(requests.docs[0])).includes("deleted their data"), "so does the review");
+
+  // Their waiting suggestions can still be approved, without crediting anyone.
+  const reviewer = { id: USER.head, tag: "head" };
+  const { create } = Definition;
+  const asDocument = async (fields) => {
+    const saved = await create(fields);
+    return { toObject: () => saved };
+  };
+  const stubs = [
+    [Counter, "findOneAndUpdate", async () => ({ seq: 4 })],
+    [Definition, "create", asDocument],
+  ];
+  await withStubs(stubs, async () => {
+    assert((await actions.approveRequest(1, reviewer)).ok, "a new definition can be approved");
+  });
+  assert(live.docs[3].authorId === "" && live.docs[3].term === "Term 1", "it is added without an author");
+  assert((await actions.approveRequest(2, reviewer)).ok, "an edit can be approved");
+  assert(third.revision === 4 && third.contributors.length === 1 && third.lastEditedById === null, "and credits nobody");
+  let lookups = 0;
+  await actions.notifyRequester({ users: { fetch: async () => (lookups += 1) } }, requests.docs[0]);
+  assert(lookups === 0, "there is nobody to message");
+}
+
 async function main() {
   const original = tryGetGuildConfig();
   setGuildConfig(testConfig());
@@ -1045,6 +1100,7 @@ async function main() {
     await testRestrictedSubjects();
     await testRestrictedChanges();
     await testCardAccess();
+    await testDeletedMembersLoseTheirCredits();
   } finally {
     setGuildConfig(original);
   }

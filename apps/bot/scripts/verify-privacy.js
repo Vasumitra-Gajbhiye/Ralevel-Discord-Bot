@@ -121,6 +121,11 @@ function createTracker() {
       record("deleteReminderData");
       assert(userId === "leaver", "only the member's own reminders");
     },
+    // A store function, checked in verify-definitions.js
+    deleteDefinitionCredits: async (userId) => {
+      record("deleteDefinitionCredits");
+      assert(userId === "leaver", "only the member's own names");
+    },
     // A store function, checked in verify-help-queue.js
     deleteHelpData: async (userId) => {
       record("deleteHelpData");
@@ -452,6 +457,7 @@ async function testDeleteTouchesOnlyEngagementData() {
     "deleteHelpData",
     "deleteAnswerData",
     "deleteReminderData",
+    "deleteDefinitionCredits",
     "UserPrivacy.updateOne",
   ];
   const touched = [...new Set(tracker.touched)].sort();

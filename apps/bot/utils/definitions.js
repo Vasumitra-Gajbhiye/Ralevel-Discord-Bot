@@ -347,7 +347,9 @@ function mentionUser(userId, fallbackTag) {
 }
 
 function formatCredits(def) {
-  const lines = [`Added by ${mentionUser(def.authorId, def.authorTag)}`];
+  // The author is empty once they deleted their data.
+  const author = def.authorId ? mentionUser(def.authorId, def.authorTag) : "a member";
+  const lines = [`Added by ${author}`];
   const contributors = (def.contributors || []).filter(
     (c) => c.userId !== def.authorId,
   );
@@ -468,7 +470,9 @@ function buildReviewEmbed(request) {
   addScopeFields(embed, request);
   embed.addFields({
     name: "Requested by",
-    value: mentionUser(request.requesterId, request.requesterTag),
+    value: request.requesterId
+      ? mentionUser(request.requesterId, request.requesterTag)
+      : "A member who deleted their data",
     inline: true,
   });
 
