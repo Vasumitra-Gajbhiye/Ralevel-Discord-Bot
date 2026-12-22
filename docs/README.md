@@ -26,6 +26,7 @@ Complete developer documentation for the r/alevel Discord bot.
 | [Deployment](deployment.md) | Docker and Coolify production deployment |
 | [Database](database.md) | MongoDB collections and Redis keys |
 | [Troubleshooting](troubleshooting.md) | Common problems and fixes |
+| [Privacy policy update](privacy-policy-update.md) | Draft wording for the bot privacy policy on ralevel.com, not published or legally approved |
 
 ## What this bot does
 
