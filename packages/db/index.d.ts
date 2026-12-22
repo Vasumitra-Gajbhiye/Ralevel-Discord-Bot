@@ -42,6 +42,7 @@ export declare const HelpQuestion: Model<any>;
 export declare const HelpStat: Model<any>;
 export declare const CommunityAnswer: Model<any>;
 export declare const TopicGap: Model<any>;
+export declare const ExamReminder: Model<any>;
 export declare const GuildConfig: Model<any>;
 export declare const DashboardAccess: Model<any>;
 export declare const ExamSession: Model<any>;
