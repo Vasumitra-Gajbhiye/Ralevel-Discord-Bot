@@ -32,10 +32,10 @@ const stubs = {
 /**
  * Run the TypeScript sources as they are, with only `stubs` replaced.
  * @param {Record<string, string>} files  name -> path in src/
- * @param {object} models  what ensureDb() returns
+ * @param {object} [models]  what ensureDb() returns; leave out to run the real lib/db.ts
  */
 function loadRoutes(files, models) {
-  stubs["@/lib/db"] = { ensureDb: async () => ({ DashboardAccess, ...models }) };
+  if (models) stubs["@/lib/db"] = { ensureDb: async () => ({ DashboardAccess, ...models }) };
   const load = Module._load;
   Module._load = function patched(request, parent, isMain) {
     if (Object.hasOwn(stubs, request)) return stubs[request];

@@ -12,7 +12,7 @@ import { ChannelIdPicker } from "@/components/ChannelIdPicker";
 import { PageHeader, RestartBanner } from "@/components/PageHeader";
 import { RolePicker } from "@/components/RolePicker";
 import { SaveActions } from "@/components/SaveActions";
-import { useGuildConfig, type GuildConfigData } from "@/lib/useGuildConfig";
+import { ConfigConflictError, useGuildConfig, type GuildConfigData } from "@/lib/useGuildConfig";
 import { isDraftDirty, useUnsavedChanges } from "@/lib/unsaved-changes";
 import { FormulaCardReview } from "./FormulaCardReview";
 import { ResourceLinkReview } from "./ResourceLinkReview";
@@ -34,17 +34,24 @@ function normalizeDraft(config: GuildConfigData | null): StudyConfig | null {
 }
 
 export default function StudySettingsPage() {
-  const { config, loading, error, saving, status, save } = useGuildConfig();
+  const { config, loading, error, saving, status, save, reload } = useGuildConfig();
   const [draft, setDraft] = useState<StudyConfig | null>(null);
+  // The last save was refused because these settings were changed elsewhere.
+  const [isOutdated, setIsOutdated] = useState(false);
 
   const saved = useMemo(() => normalizeDraft(config), [config]);
   const current = draft ?? saved;
   const isDirty = useMemo(() => isDraftDirty(draft, saved), [draft, saved]);
 
-  const { saveBarRef } = useUnsavedChanges({
-    isDirty,
-    onDiscard: () => setDraft(null),
-  });
+  function onDiscard() {
+    setDraft(null);
+    if (isOutdated) {
+      setIsOutdated(false);
+      void reload();
+    }
+  }
+
+  const { saveBarRef } = useUnsavedChanges({ isDirty, onDiscard });
 
   if (loading) return <p className="muted">Loading…</p>;
   if (!current || !config) {
@@ -71,12 +78,13 @@ export default function StudySettingsPage() {
   );
 
   async function onSave() {
-    if (!current) return;
+    if (!current || !config) return;
     try {
-      await save({ study: current });
+      await save({ study: current, studyRevision: config.studyRevision ?? 0 });
       setDraft(null);
-    } catch {
-      // useGuildConfig shows the error
+    } catch (e) {
+      // useGuildConfig keeps the message of any other error
+      setIsOutdated(e instanceof ConfigConflictError);
     }
   }
 
@@ -87,7 +95,7 @@ export default function StudySettingsPage() {
         description="Turn study features on or off, confirm the exam schedule they rely on, approve formula cards and withdraw study links."
       />
       <RestartBanner />
-      {error ? <p className="status err">{error}</p> : null}
+      {error && !isOutdated ? <p className="status err">{error}</p> : null}
       {status ? <p className="status ok">{status}</p> : null}
 
       <div className="stack">
@@ -268,12 +276,19 @@ export default function StudySettingsPage() {
 
         <ResourceUsage />
 
+        {isOutdated ? (
+          <p className="status err" role="alert">
+            Nothing was saved. Someone changed these settings after you opened this page. Your
+            edits are still here. Note down what you need, then choose Discard to load the latest
+            settings and make your changes again.
+          </p>
+        ) : null}
         <SaveActions
           saveBarRef={saveBarRef}
-          isDirty={isDirty}
+          isDirty={isDirty || isOutdated}
           saving={saving}
           onSave={onSave}
-          onDiscard={() => setDraft(null)}
+          onDiscard={onDiscard}
           saveLabel="Save study tools"
         />
       </div>

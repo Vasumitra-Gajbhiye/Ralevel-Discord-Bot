@@ -287,6 +287,9 @@ const GuildConfigSchema = new mongoose.Schema(
       helpChannelIds: { type: [String], default: [] },
       helpStaffRoleKeys: { type: [String], default: DEFAULT_HELP_STAFF_ROLE_KEYS },
     },
+    // Goes up with every dashboard save of `study`, so an outdated save can be refused.
+    // No default: Mongoose would write it back on unrelated saves. Missing counts as 0.
+    studyRevision: { type: Number },
     qotd: {
       reminderTemplate: {
         type: String,

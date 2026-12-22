@@ -107,6 +107,17 @@ async function findRemovedEntriesInUse(
   return errors;
 }
 
+/** The study section was saved by someone else after the sender loaded it. */
+function staleStudyResponse() {
+  return NextResponse.json(
+    {
+      error:
+        "Nothing was saved because this page is out of date. Reload it to get the latest Study tools settings.",
+    },
+    { status: 409 },
+  );
+}
+
 export async function PUT(request: Request) {
   const authResult = await requireAllowlistedAuth();
   if (!authResult.authorized) {
@@ -191,6 +202,12 @@ export async function PUT(request: Request) {
     }
 
     if (body.study !== undefined) {
+      const storedRevision: number | undefined = doc.studyRevision;
+      if (body.studyRevision !== (storedRevision ?? 0)) return staleStudyResponse();
+      doc.studyRevision = (storedRevision ?? 0) + 1;
+      // Checked again by the write itself, in case another save lands in between.
+      doc.$where = { studyRevision: storedRevision ?? null };
+
       const validation = normalizeStudyConfig(body.study);
       if (!validation.ok) {
         return NextResponse.json(
@@ -241,7 +258,15 @@ export async function PUT(request: Request) {
       doc.markModified("reputation");
     }
 
-    await doc.save();
+    try {
+      await doc.save();
+    } catch (err) {
+      // What Mongoose throws when no document matches $where
+      const isStale =
+        err instanceof Error && ["VersionError", "DocumentNotFoundError"].includes(err.name);
+      if (body.study !== undefined && isStale) return staleStudyResponse();
+      throw err;
+    }
     return NextResponse.json(guildConfigToJson(doc));
   } catch (err) {
     console.error("[PUT /api/config]", err);
