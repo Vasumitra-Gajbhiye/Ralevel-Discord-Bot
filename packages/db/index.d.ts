@@ -1,4 +1,5 @@
 import type { Model } from "mongoose";
+import type { AnswerAction, AnswerContent, AnswerStatus } from "./src/answerConfig";
 import type { ReportAction, ReportCategoryId, ReportStatus } from "./src/reportConfig";
 
 export declare function connectDB(): Promise<void>;
@@ -39,6 +40,8 @@ export declare const ResourceStat: Model<any>;
 export declare const ReportCase: Model<any>;
 export declare const HelpQuestion: Model<any>;
 export declare const HelpStat: Model<any>;
+export declare const CommunityAnswer: Model<any>;
+export declare const TopicGap: Model<any>;
 export declare const GuildConfig: Model<any>;
 export declare const DashboardAccess: Model<any>;
 export declare const ExamSession: Model<any>;
@@ -212,6 +215,63 @@ export declare function applyReportAction(request: {
 }): Promise<
   | { ok: true; reportCase: ReportCaseView }
   | { ok: false; status: 400 | 404 | 409; error: string; reportCase?: ReportCaseView }
+>;
+export * from "./src/answerConfig";
+/** A signed-in dashboard user who may review answers. */
+export type AnswerReviewer = {
+  id: string;
+  email: string;
+  name: string;
+  /** "" until another reviewer has set it in Settings → Access */
+  discordUserId: string;
+};
+export type AnswerView = "review" | "publish" | "live" | "update" | "closed";
+/** An entry as reviewers see it. Never says which helper suggested it. */
+export type AnswerReview = AnswerContent & {
+  id: string;
+  answerNo: number;
+  status: AnswerStatus;
+  isExpired: boolean;
+  /** The viewer suggested it or changed its text since the last approval */
+  isOwn: boolean;
+  origin: "question" | "reddit";
+  redditUrl: string;
+  url: string;
+  publishedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+  expiresAt: Date | null;
+  revision: number;
+  /** Why the viewer can't do something now, or null */
+  problems: Record<AnswerAction, string | null>;
+  history: {
+    action: AnswerAction | "nominate" | "resubmit";
+    by: ReportStaff | null;
+    reason: string;
+    at: Date;
+  }[];
+};
+export declare function listAnswers(request: {
+  guildId: string;
+  view?: AnswerView;
+  page?: number;
+  pageSize?: number;
+  viewer: AnswerReviewer;
+  now?: Date;
+}): Promise<{ items: AnswerReview[]; total: number; counts: Record<AnswerView, number> }>;
+export declare function applyAnswerAction(request: {
+  guildId: string;
+  answerId: string;
+  action: string;
+  revision: number;
+  reason: string;
+  url?: string;
+  content?: unknown;
+  actor: AnswerReviewer;
+  now?: Date;
+}): Promise<
+  | { ok: true; answer: AnswerReview }
+  | { ok: false; status: 400 | 404 | 409; error: string; answer?: AnswerReview }
 >;
 export type ChannelDirectoryType =
   | "text"
