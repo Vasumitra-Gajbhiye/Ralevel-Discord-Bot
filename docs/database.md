@@ -48,7 +48,7 @@ New IDs are generated via `utils/getNextSequenceId.js`, `utils/getNextPollId.js`
 
 ---
 
-## Collections (20 models)
+## Collections (30 models)
 
 ### `users` — User
 
@@ -571,12 +571,35 @@ Live (approved) glossary entries. Pending changes are in `definitionrequests`.
 | `contributors` | Array | `{ userId, userTag, at }` for applied improvements (never the author) |
 | `revision` | Number | Bumped on every content change; used to detect stale edit suggestions |
 | `views` | Number | `/define` lookups, used to rank suggestions |
+| `extras` | Object | Optional reviewed extras: `example`, `confusedTerm`, `confusedNote`, `resourceId`, `forRevision`, `reviewedBy` (dashboard email), `reviewedAt`. Shown only while `forRevision` equals `revision` |
 | `lastEditedById` / `lastEditedAt` | String / Date | Last content change |
 | `createdAt` / `updatedAt` | Date | Timestamps |
 
 **Indexes:** `{ subjectId: 1, boardId: 1, termKey: 1 }` (unique), `{ termKey: 1 }`, `{ views: -1 }`, `{ authorId: 1 }`
 
 **Written by:** `/definition add`, `/definition edit`, `/definition delete`, `systems/definitions.js`, dashboard **Operations → Definitions**
+
+---
+
+### `resourcestats` — ResourceStat
+
+**Model:** `models/resourceStat.js`
+
+Monthly `/resource` totals. Holds no member IDs, search text or links, so `/privacy` has nothing to export or delete here.
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `guildId` | String | Discord server |
+| `month` | String | UTC month, `2026-12` |
+| `course` | String | Syllabus code, or `other` when the search named no covered course |
+| `searches` | Number | `/resource` uses |
+| `clarified` | Number | Answered by asking for a course or paper details |
+| `noMatch` | Number | No exact match |
+| `helpful` / `stillStuck` | Number | Button presses, one per card |
+
+**Indexes:** `{ guildId: 1, month: -1, course: 1 }` (unique)
+
+**Written by:** `utils/resourceStats.js`. **Read by:** dashboard **Settings → Study tools**
 
 ---
 

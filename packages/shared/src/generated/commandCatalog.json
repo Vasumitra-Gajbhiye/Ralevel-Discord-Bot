@@ -1996,6 +1996,71 @@
       }
     },
     {
+      "category": "study",
+      "name": "resource",
+      "fileDefault": null,
+      "payload": {
+        "options": [
+          {
+            "autocomplete": true,
+            "type": 3,
+            "name": "query",
+            "description": "Course and topic or paper, e.g. 9702 2.1 or 9702/21 mj24 ms",
+            "required": true,
+            "max_length": 100
+          },
+          {
+            "type": 3,
+            "choices": [
+              {
+                "name": "Cambridge International",
+                "value": "cambridge"
+              },
+              {
+                "name": "Edexcel International A Level",
+                "value": "edexcel-international"
+              },
+              {
+                "name": "Edexcel UK A Level",
+                "value": "edexcel-uk"
+              },
+              {
+                "name": "AQA",
+                "value": "aqa"
+              },
+              {
+                "name": "OCR",
+                "value": "ocr"
+              }
+            ],
+            "name": "board",
+            "description": "Your exam board",
+            "required": false
+          },
+          {
+            "type": 3,
+            "choices": [
+              {
+                "name": "AS Level",
+                "value": "AS"
+              },
+              {
+                "name": "A Level only (A2)",
+                "value": "A2"
+              }
+            ],
+            "name": "level",
+            "description": "Only one half of the course",
+            "required": false
+          }
+        ],
+        "name": "resource",
+        "description": "Find checked notes, practice, past papers and mark schemes",
+        "type": 1
+      },
+      "alwaysPrivate": true
+    },
+    {
       "category": "web",
       "name": "rule",
       "fileDefault": null,

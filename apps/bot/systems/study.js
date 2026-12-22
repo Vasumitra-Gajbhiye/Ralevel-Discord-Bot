@@ -1,8 +1,18 @@
 /**
- * Handles the menus shown by /study status, /study element and /study formula.
- * All state is in the custom ID and the selected value, so menus keep working
- * after a restart. Each lookup checks the feature and restrictions again.
+ * Handles the menus and buttons shown by /study status, /study element,
+ * /study formula and /resource. All state is in the custom ID and the selected
+ * value, so they keep working after a restart. Each lookup checks the feature
+ * and restrictions again.
  */
+const { createBoundedSet } = require("../utils/boundedSet");
+const {
+  HELPFUL_PREFIX,
+  RESOURCE_MENU_PREFIX,
+  RESOURCE_SETTING_KEY,
+  STUCK_PREFIX,
+  answerFeedback,
+  lookupResourceChoice,
+} = require("../utils/resourceFinder");
 const { canUseCommand, checkStudyAccess } = require("../utils/studyPolicy");
 const { lookupElement } = require("../utils/studyElements");
 const { lookupFormula } = require("../utils/studyFormulas");
@@ -43,9 +53,40 @@ const MENUS = [
     settingKey: "study formula",
     buildResult: (interaction) => lookupFormula(lookupProps(interaction)),
   },
+  {
+    prefix: RESOURCE_MENU_PREFIX,
+    settingKey: RESOURCE_SETTING_KEY,
+    buildResult: (interaction) =>
+      lookupResourceChoice({
+        value: interaction.values[0],
+        userId: interaction.user.id,
+        guild: interaction.guild,
+      }),
+  },
 ];
 
-async function handleMenu(interaction, { prefix, settingKey, buildResult }) {
+// Cards whose feedback is being counted. The edit then removes the buttons, so
+// this only has to catch a double tap.
+const ratedCards = createBoundedSet(1000);
+
+const feedbackButton = (prefix, kind) => ({
+  prefix,
+  settingKey: RESOURCE_SETTING_KEY,
+  buildResult(interaction) {
+    const { message } = interaction;
+    if (ratedCards.has(message.id)) return null;
+    ratedCards.add(message.id);
+    const [, course] = interaction.customId.slice(prefix.length).split(":");
+    return answerFeedback({ kind, course, message, guild: interaction.guild });
+  },
+});
+
+const BUTTONS = [
+  feedbackButton(HELPFUL_PREFIX, "helpful"),
+  feedbackButton(STUCK_PREFIX, "stillStuck"),
+];
+
+async function handleComponent(interaction, { prefix, settingKey, buildResult }) {
   const [userId] = interaction.customId.slice(prefix.length).split(":");
   if (interaction.user.id !== userId) {
     return interaction.reply({
@@ -62,19 +103,24 @@ async function handleMenu(interaction, { prefix, settingKey, buildResult }) {
   }
 
   await interaction.deferUpdate();
-  return interaction.editReply(await buildResult(interaction));
+  const result = await buildResult(interaction);
+  if (result) return interaction.editReply(result);
 }
 
 function studySystem(client) {
   client.on("interactionCreate", async (interaction) => {
-    if (!interaction.isStringSelectMenu()) return;
-    const menu = MENUS.find((m) => interaction.customId.startsWith(m.prefix));
-    if (!menu) return;
+    const handlers = interaction.isStringSelectMenu()
+      ? MENUS
+      : interaction.isButton()
+        ? BUTTONS
+        : [];
+    const component = handlers.find((c) => interaction.customId.startsWith(c.prefix));
+    if (!component) return;
 
     try {
-      await handleMenu(interaction, menu);
+      await handleComponent(interaction, component);
     } catch (err) {
-      console.error(`[study] Menu ${menu.prefix} failed:`, err);
+      console.error(`[study] ${component.prefix} failed:`, err);
       const failure = {
         content: "❌ I couldn't look that up. Please try again.",
         ephemeral: true,

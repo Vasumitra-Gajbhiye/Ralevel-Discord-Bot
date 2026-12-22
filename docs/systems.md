@@ -27,6 +27,7 @@ All systems are initialized from `index.js`. There is no separate `events/` or `
 | Modmail | `systems/modmail.js` | Called by router + `/close-ticket` / blacklist commands | MongoDB |
 | Moderator DMs | `systems/modDm.js` | Called by router + `/dm` / `/close-dm` + buttons | MongoDB |
 | Definitions | `systems/definitions.js`, `utils/definitions.js`, `utils/definitionActions.js` | `/define` family + buttons/modals | MongoDB |
+| Resource finder | `systems/study.js`, `utils/resourceFinder.js`, `utils/resourceSearch.js`, `utils/cambridgePapers.js` | `/resource` + menus/buttons | Checked-in catalogue, MongoDB totals |
 | Channel directory | `systems/channelDirectory.js` | `ready` + channel create/update/delete (debounced 5s) | MongoDB |
 
 ---
@@ -547,7 +548,21 @@ Direct changes are logged to the log channel (or the review channel when unset) 
 
 **Stale edits:** each definition has a `revision`. An edit suggestion records the revision it was based on; plain **Approve** refuses it if the definition changed since, and **Edit & approve** applies it anyway. Edits to deleted definitions are closed as rejected.
 
-**Custom IDs:** `definition:suggest:<definitionId>`, `definition:edit-modal:<definitionId>:<revision>`, `definition:{approve,review-edit,reject}:<requestId>`, `definition:{review-edit-modal,reject-modal}:<requestId>` — all state is in the ID and MongoDB, so buttons survive restarts.
+**Definition cards** (`utils/definitionCards.js`, off by default): the switch in **Settings → Study tools** that makes `/define` ask which meaning is wanted, show reviewed extras and follow [study restrictions](#17-study-restrictions). While it is off, `/define` and `/definition` work as before.
+
+- Each definition subject is matched to an exam subject by ID, then by name. A subject with no match can't be confirmed, so its definitions are hidden. Study tools lists those subjects once the switch is on.
+- Search, suggestions, chapter and topic suggestions, menus, **Suggest improvement**, its form and `/definition add | edit | delete` all check again. Approvers skip the check for changes, and the review buttons are never checked. `/define` itself follows restrictions for everyone because its reply can be public.
+- To disable it, turn the switch off. Nothing stored changes.
+
+**Reviewed examples** (`Definition.extras`, optional): a short example, one commonly confused term with how it differs, and a link from the `/resource` catalogue.
+
+1. A reviewer who knows the subject opens **Operations → Definitions** and presses **Add** (or **Edit**) in the Example column
+2. They check the text against the definition shown and the official syllabus, then press **Save as reviewed**. Their dashboard email and the date are recorded, and only shown on the dashboard
+3. **Withdraw** removes the extras and leaves the definition alone
+
+Extras belong to one `revision`. Any later edit, from Discord or the dashboard, hides them until a reviewer checks and saves them again. Saving fails if the definition changed while the form was open. The link only shows when **Resource finder** is on, the link hasn't been withdrawn and its course isn't restricted. No examples are included by default.
+
+**Custom IDs:** `definition:pick:<userId>`, `definition:suggest:<definitionId>`, `definition:edit-modal:<definitionId>:<revision>`, `definition:{approve,review-edit,reject}:<requestId>`, `definition:{review-edit-modal,reject-modal}:<requestId>` — all state is in the ID and MongoDB, so buttons survive restarts.
 
 **Seeding test data:** `pnpm --filter @ralevel/bot seed:definitions` (`--author=<user id>` to credit yourself, `--clear` to remove)
 
@@ -661,6 +676,80 @@ Call it again for every autocomplete, button, modal and delayed action. Pass the
 When Cambridge publishes a new syllabus, add it to `STUDY_SOURCES` and update `verifiedOn` after opening the links signed out.
 
 **Verification:** `npm run verify:study-reference` (offline)
+
+---
+
+## 19. Resource finder
+
+**Files:** `utils/resourceFinder.js` (lookups and messages), `utils/resourceSearch.js` (matching), `utils/cambridgePapers.js` (paper references), `utils/resourceStats.js` (totals), `systems/study.js` (menus and buttons), and the links in `packages/shared/src/resourceCatalogue.js`
+
+**Purpose:** `/resource` answers with a link someone has opened and read, or says it has none. Searching never calls another website or an AI service.
+
+**Order of matching:** explicit course and level, exact topic number, exact title, alias, then words. Two equally good courses ask instead of guessing.
+
+**To enable:**
+
+1. Set up Chemistry (9701), Physics (9702) and Economics (9708) in **Settings → Exam subjects**
+2. In **Settings → Study tools**, set the exam schedule date. Without it, links stay hidden
+3. Have someone who knows each subject look through **Study links** and untick any that are wrong
+4. Turn on **Resource finder** and save
+
+**To disable:** turn off **Resource finder**. **To withdraw one link:** untick it under **Study links** (GuildConfig `study.withdrawnResources`). Both take effect within about 15 seconds without a deploy, and also apply to menus and buttons already sent. Links in cards already sent stay in the chat.
+
+**What is in the catalogue** (last checked 2026-12-22, 121 links):
+
+| Course | Links |
+|---|---|
+| Physics 9702 | AS lessons and topics on ralevel.com, flashcards for topics 1 to 24, glossary, community pages, official pages, 5 paper pairs |
+| Chemistry 9701 | Community notes and worksheets, official pages, RSC periodic table, 5 paper pairs |
+| Economics 9708 | Community notes and worksheets, official pages, 4 paper pairs |
+
+**Papers and mark schemes:** the 14 pairs are June 2024 documents on Cambridge's public site. Each cover was read to confirm the syllabus, component, series and year. A pair is only shown when all of those agree. Everything else falls back to **Browse archive**. The bot never builds a paper URL from a pattern, and refuses a series that isn't over.
+
+**Known gaps:**
+
+- ralevel.com's per-topic practice pages are placeholders (one Kinematics set asks about waves), so topic practice isn't linked. Chemistry and Economics have no flashcard decks yet.
+- The website's Economics 2017 and 2019 rows open the same file, so those years go to the official page instead.
+- Copyrighted textbook PDFs on the website are deliberately not linked.
+- Edexcel and other boards have no checked links.
+
+**To update the catalogue:**
+
+1. Run `npm run check:resource-links`. It opens every link signed out and lists the broken ones. It needs internet access, but not the bot, MongoDB or Discord
+2. Open and read new or changed pages. A page can load and still hold placeholder text. For a paper, read the PDF's cover
+3. Edit `packages/shared/src/resourceCatalogue.js`. Only `ralevel.com`, `www.cambridgeinternational.org` and `periodic-table.rsc.org` are allowed. Never reuse the ID of a removed link
+4. Update `verifiedOn`, then run `npm run verify:resources`
+
+Links older than 180 days are flagged to members and in Study tools.
+
+**Website export we would like:** ralevel.com has no public catalogue, so the list is copied by hand. A read-only `GET /api/study-catalogue.json` could replace the r/alevel entries. It would need:
+
+```json
+{
+  "version": 1,
+  "generatedAt": "2026-12-22T00:00:00Z",
+  "resources": [
+    {
+      "id": "stable-id",
+      "board": "cambridge",
+      "syllabus": "9702",
+      "level": "AS",
+      "topicRef": "2.1",
+      "title": "Equations of motion",
+      "kind": "notes",
+      "url": "https://ralevel.com/...",
+      "published": true,
+      "updatedAt": "2026-12-01T00:00:00Z"
+    }
+  ]
+}
+```
+
+Only published, public pages with real content should be included, and IDs must never be reused. The bot should fetch it on a timer with validation and keep the last good copy, never during a member's search.
+
+**Totals** (`resourcestats`): one record per month and course with counts of searches, requests for details, misses, **Helpful** and **Still stuck**. Member IDs, search text and links are never stored. Shown under **Study link searches** in Study tools.
+
+**Verification:** `npm run verify:resources` (offline)
 
 ---
 

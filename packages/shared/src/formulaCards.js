@@ -238,6 +238,9 @@ const FORMULA_CARDS = [
   },
 ];
 
+/** Course codes that have cards. */
+const FORMULA_COURSES = [...new Set(FORMULA_CARDS.map((card) => card.course))].sort();
+
 /** Links to the cited page in each source, oldest syllabus first. */
 function getCardSources(card) {
   return card.sources.map((id) => {
@@ -273,6 +276,7 @@ function getApprovedCards(study) {
 
 module.exports = {
   FORMULA_CARDS,
+  FORMULA_COURSES,
   getCardSources,
   getCardApprovalKey,
   getApprovedCards,

@@ -1,14 +1,21 @@
+const redisPath = require.resolve("../redis");
+require.cache[redisPath] = { id: redisPath, filename: redisPath, loaded: true, exports: {} };
+
 const {
   Counter,
   Definition,
   DefinitionRequest,
+  ExamPaper,
+  buildDefaultStudy,
   normalizeTermKey,
+  normalizeDefinitionExtras,
   normalizeDefinitionsConfig,
 } = require("@ralevel/db");
 const definitions = require("../utils/definitions");
 const actions = require("../utils/definitionActions");
 const definitionsSystem = require("../systems/definitions");
 const { setGuildConfig, tryGetGuildConfig } = require("../utils/guildConfigStore");
+const { clearPaperCache } = require("../utils/studyPolicy");
 
 const ROLE = {
   admin: "100000000000000001",
@@ -152,6 +159,7 @@ function makeModalInteraction({ client, customId, userId, roles, fields }) {
     member: member(...roles),
     replied: false,
     deferred: false,
+    isStringSelectMenu: () => false,
     isButton: () => false,
     isModalSubmit: () => true,
     fields: {
@@ -596,6 +604,416 @@ async function testUnchangedEditIsIgnored() {
   assert(String(interaction.replies[0]).includes("Nothing changed"), "user is told nothing changed");
 }
 
+// ---------------------------------------------------------------------------
+// "Definition cards" study feature, through the real dispatcher
+// ---------------------------------------------------------------------------
+
+const GUILD = "400000000000000001";
+const EXAM_CHANNELS = {
+  physics: "500000000000000001",
+  chemistry: "500000000000000002",
+  biology: "500000000000000003",
+};
+
+function def(definitionId, subjectId, term, overrides = {}) {
+  return physicsDef({
+    definitionId,
+    subjectId,
+    term,
+    termKey: normalizeTermKey(term),
+    definition: `${term} in ${subjectId}.`,
+    chapter: "",
+    authorId: USER.otherHelper,
+    revision: 1,
+    ...overrides,
+  });
+}
+
+const HALF_LIFE = [
+  def(1, "physics", "Half-life", { views: 5, chapter: "Radioactivity" }),
+  def(2, "chemistry", "Half-life", { views: 3, chapter: "Kinetics" }),
+];
+const EXTRAS = {
+  example: "80 Bq falls to 40 Bq after one half-life.",
+  confusedTerm: "Decay constant",
+  confusedNote: "The probability of decay per unit time.",
+  resourceId: "9702-flashcards-23",
+  forRevision: 1,
+  reviewedBy: "reviewer@example.test",
+  reviewedAt: new Date(),
+};
+
+function cardsConfig({
+  on = true,
+  resources = true,
+  withdrawn = [],
+  roles = {},
+  disabledExamSubject = null,
+} = {}) {
+  const config = testConfig();
+  config.definitions.subjects.push({ id: "botany", label: "Botany", enabled: true });
+  clearPaperCache();
+  setGuildConfig({
+    ...config,
+    guildId: GUILD,
+    commandPermissions: roles,
+    examLocking: {
+      subjects: Object.entries(EXAM_CHANNELS).map(([id, channelId]) => ({
+        // Matched by name when the IDs differ.
+        id: id === "chemistry" ? "chem-9701" : id,
+        label: id[0].toUpperCase() + id.slice(1),
+        syllabusCodes: { physics: ["9702"], chemistry: ["9701"] }[id] ?? [],
+        channels: [{ id: channelId }],
+        enabled: id !== disabledExamSubject,
+      })),
+    },
+    study: {
+      features: { definitions: on, resources },
+      scheduleConfirmedUntil: new Date(Date.now() + 86_400_000).toISOString().slice(0, 10),
+      withdrawnResources: withdrawn,
+    },
+  });
+}
+
+/** Just enough of Mongo's matching for the filters definitions use. */
+function matches(doc, filter) {
+  return Object.entries(filter).every(([key, want]) => {
+    const value = doc[key];
+    if (want === null || typeof want !== "object") return value === want;
+    if (want.$in) return want.$in.includes(value);
+    if (want.$regex) return new RegExp(want.$regex).test(value);
+    if ("$ne" in want) return value !== want.$ne;
+    throw new Error(`unsupported filter ${JSON.stringify(want)}`);
+  });
+}
+
+async function withDefinitions(docs, { restricted = [] } = {}, fn) {
+  clearPaperCache();
+  const views = [];
+  const byViews = (list) => [...list].sort((a, b) => b.views - a.views);
+  const papers = restricted.map((id) => ({
+    channelIds: [EXAM_CHANNELS[id]],
+    status: "locked",
+    lockAt: new Date(0),
+    unlockAt: new Date(Date.now() + 3_600_000),
+  }));
+  await withStubs(
+    [
+      [ExamPaper, "find", () => query(papers)],
+      [Definition, "find", (filter) => query(byViews(docs.filter((d) => matches(d, filter))))],
+      [Definition, "findOne", (filter) => query(docs.find((d) => matches(d, filter)) ?? null)],
+      [
+        Definition,
+        "distinct",
+        async (field, filter) => [
+          ...new Set(docs.filter((d) => matches(d, filter)).map((d) => d[field])),
+        ],
+      ],
+      [Definition, "updateOne", async ({ definitionId }) => views.push(definitionId)],
+      [DefinitionRequest, "findOne", () => query(null)],
+    ],
+    () => fn(views),
+  );
+}
+
+const cardListeners = [];
+
+async function send(kind, props) {
+  const calls = [];
+  const interaction = {
+    guild: {
+      id: GUILD,
+      channels: {
+        cache: new Map(
+          Object.values(EXAM_CHANNELS).map((id) => [
+            id,
+            { id, permissionOverwrites: { cache: new Map() } },
+          ]),
+        ),
+      },
+    },
+    user: { id: USER.member, tag: "member" },
+    commandName: "define",
+    isAutocomplete: () => kind === "autocomplete",
+    isChatInputCommand: () => kind === "command",
+    isContextMenuCommand: () => false,
+    isStringSelectMenu: () => kind === "menu",
+    isButton: () => kind === "button",
+    isModalSubmit: () => kind === "modal",
+    ...props,
+  };
+  const roles = new Map((props.roles ?? []).map((id) => [id, { id }]));
+  roles.some = (fn) => [...roles.values()].some(fn);
+  interaction.member = { roles: { cache: roles } };
+  for (const method of [
+    "reply",
+    "deferReply",
+    "deferUpdate",
+    "editReply",
+    "followUp",
+    "respond",
+    "showModal",
+  ]) {
+    interaction[method] = async (payload) => {
+      calls.push({ method, payload });
+      if (method.startsWith("defer")) interaction.deferred = true;
+      if (method === "reply") interaction.replied = true;
+    };
+  }
+  for (const listener of cardListeners) await listener(interaction);
+  return calls;
+}
+
+const strings = (values, subcommand) => ({
+  getSubcommand: () => subcommand,
+  getString: (name) => values[name] ?? null,
+  getFocused: (full) => (full ? values.focused : values.focused.value),
+});
+
+/** Last reply, flattened for checks. */
+function shown(calls) {
+  const { method, payload: raw } = calls[calls.length - 1];
+  const payload = typeof raw === "string" ? { content: raw } : raw;
+  const embed = payload.embeds?.[0]?.toJSON() ?? null;
+  const component = payload.components?.[0]?.toJSON().components[0] ?? null;
+  return {
+    method,
+    content: payload.content ?? "",
+    embed,
+    options: component?.options ?? null,
+    menuId: component?.options ? component.custom_id : null,
+    fields: Object.fromEntries((embed?.fields ?? []).map((f) => [f.name, f.value])),
+    text: JSON.stringify([payload.content, embed, component]),
+  };
+}
+
+const define = async (term, options = {}, props = {}) =>
+  shown(await send("command", { options: strings({ term, ...options }), ...props }));
+const pickMeaning = async (value, props = {}) =>
+  shown(await send("menu", { customId: `definition:pick:${USER.member}`, values: [value], ...props }));
+const suggest = async (commandName, focused, { subcommand, roles, ...values } = {}) =>
+  (
+    await send("autocomplete", {
+      commandName,
+      roles,
+      options: strings({ focused: { name: "term", value: focused }, ...values }, subcommand),
+    })
+  )[0].payload.map((c) => c.value);
+
+async function testCardsOffKeepsOldBehaviour() {
+  assert(buildDefaultStudy().features.definitions === false, "off by default");
+  cardsConfig({ on: false });
+  const old = [{ ...HALF_LIFE[0], extras: EXTRAS }, HALF_LIFE[1]];
+  await withDefinitions(old, { restricted: ["physics"] }, async (views) => {
+    const calls = await send("command", { options: strings({ term: "half-life" }) });
+    const result = shown(calls);
+    assert(calls.length === 1 && result.method === "reply", "still replies once, without deferring");
+    assert(result.content.includes("Also defined in: Chemistry"), "still shows the most viewed");
+    assert(result.fields.Subject === "Physics" && !result.embed.author, "same card as before");
+    assert(!result.fields.Example, "no extras");
+    assert(views.join() === "1", "still counts views");
+    assert((await define("half life")).content.includes("No definition found"), "same matching");
+    assert((await suggest("define", "half")).length === 2, "same suggestions");
+    assert((await pickMeaning("id:2")).embed.title.includes("Half-life"), "old menus still open a card");
+  });
+}
+
+async function testSeveralMeanings() {
+  cardsConfig();
+  await withDefinitions(HALF_LIFE, {}, async (views) => {
+    for (const term of ["half-life", "Half life", " HALF-LIFE "]) {
+      const menu = await define(term);
+      assert(menu.options?.length === 2 && !menu.embed, `"${term}" asks which meaning`);
+      assert(menu.options[0].label === "Half-life · Physics", "labelled by subject");
+      assert(menu.options[1].description === "Half-life in chemistry.", "previews the text");
+      assert(menu.menuId === `definition:pick:${USER.member}`, "belongs to the member");
+    }
+    assert(views.length === 0, "a menu isn't a view");
+
+    const card = await pickMeaning("id:2");
+    assert(card.embed.author.name === "Chemistry · All boards", "labels subject and board");
+    assert(card.fields.Chapter === "Kinetics" && !card.fields.Subject, "no repeated subject");
+    assert(card.fields.Credits.includes(USER.otherHelper), "credits stay");
+    assert(views.join() === "2", "counts the one opened");
+
+    assert((await define("half-life", { subject: "chemistry" })).embed, "a subject skips the menu");
+    const other = await send("menu", {
+      customId: `definition:pick:${USER.head}`,
+      values: ["id:2"],
+    });
+    assert(other[0].method === "reply" && other[0].payload.ephemeral, "someone else's menu");
+    assert((await pickMeaning("id:99")).content.includes("no longer exists"), "deleted since");
+  });
+
+  const emf = [
+    def(3, "physics", "Electromotive force"),
+    def(4, "physics", "Potential difference"),
+  ];
+  await withDefinitions(emf, {}, async () => {
+    const card = await define("electromotive force");
+    assert(card.embed.title.includes("Electromotive force"), "similar terms stay separate");
+    const miss = await define("potential");
+    assert(miss.content.includes("Did you mean: **Potential difference** (Physics)"), "offers near matches");
+  });
+}
+
+async function testBoards() {
+  cardsConfig();
+  const docs = [
+    def(1, "physics", "Moment"),
+    def(2, "physics", "Moment", { boardId: "caie" }),
+    def(3, "chemistry", "Moment"),
+  ];
+  await withDefinitions(docs, {}, async () => {
+    const all = await define("moment");
+    assert(all.options.length === 3, "without a board, every version is offered");
+    assert(all.options.some((o) => o.label === "Moment · Physics · Cambridge (CAIE)"), "board shown");
+    const caie = await define("moment", { board: "caie" });
+    assert(caie.options.map((o) => o.value).sort().join() === "id:2,id:3", "the board's version wins");
+    const one = await define("moment", { board: "caie", subject: "physics" });
+    assert(one.embed.author.name === "Physics · Cambridge (CAIE)", "board label");
+  });
+}
+
+async function testExtras() {
+  cardsConfig();
+  const reviewed = { ...HALF_LIFE[0], extras: EXTRAS };
+  const show = async (doc) => {
+    let card;
+    await withDefinitions([doc], {}, async () => {
+      card = await define("half-life");
+    });
+    return card;
+  };
+
+  const card = await show(reviewed);
+  assert(card.fields.Example === EXTRAS.example, "example");
+  assert(card.fields["Don't confuse it with: Decay constant"] === EXTRAS.confusedNote, "confused term");
+  assert(card.fields["Learn more"].includes("https://ralevel.com/flashcards/"), "study link");
+  assert(!card.text.includes("reviewer@"), "the reviewer isn't shown");
+
+  const edited = await show({ ...reviewed, revision: 2 });
+  assert(edited.embed && Object.keys(edited.fields).join() === "Chapter,Credits", "an edit hides them");
+
+  // Records from before revisions and extras existed.
+  const { revision, contributors, topic, chapter, ...old } = HALF_LIFE[0];
+  assert((await show(old)).fields.Credits, "old records open");
+  assert((await show({ ...old, extras: EXTRAS })).fields.Example, "a missing revision counts as 1");
+  const partial = await show({ ...reviewed, extras: { ...EXTRAS, example: "", resourceId: "" } });
+  assert(!partial.fields.Example && !partial.fields["Learn more"], "missing parts are left out");
+
+  for (const options of [{ withdrawn: [EXTRAS.resourceId] }, { resources: false }]) {
+    cardsConfig(options);
+    const result = await show(reviewed);
+    assert(result.fields.Example && !result.fields["Learn more"], "only links /resource may show");
+  }
+  cardsConfig();
+  const unknown = await show({ ...reviewed, extras: { ...EXTRAS, resourceId: "gone" } });
+  assert(!unknown.fields["Learn more"], "a removed link is dropped");
+
+  const ok = normalizeDefinitionExtras({ example: "  x ", reviewedBy: "me" });
+  assert(ok.ok && ok.extras.example === "x" && !("reviewedBy" in ok.extras), "tidied");
+  for (const bad of [null, {}, { example: "  " }, { confusedTerm: "x" }, { confusedNote: "x" }, { example: "x".repeat(501) }, { example: { $gt: "" } }]) {
+    assert(!normalizeDefinitionExtras(bad).ok, `${JSON.stringify(bad)?.slice(0, 40)} is refused`);
+  }
+
+  const doc = new Definition({ ...HALF_LIFE[0], extras: undefined });
+  assert(!doc.validateSync() && doc.toObject().extras === undefined, "extras are optional");
+}
+
+async function testRestrictedSubjects() {
+  cardsConfig();
+  const docs = [...HALF_LIFE, def(5, "physics", "Momentum"), def(6, "botany", "Xylem")];
+  await withDefinitions(docs, { restricted: ["physics"] }, async (views) => {
+    const blocked = await define("momentum");
+    assert(blocked.content.startsWith("🔴") && !blocked.embed, "hidden");
+    assert((await define("id:5")).content.startsWith("🔴"), "hidden by ID too");
+    assert((await pickMeaning("id:1")).content.startsWith("🔴"), "old menus too");
+    assert((await define("momentu", { subject: "physics" })).content.startsWith("🔴"), "chosen subject");
+    assert(!(await define("momentu")).content.includes("Momentum"), "not offered as a near match");
+    assert((await define("half-life")).embed.author.name.startsWith("Chemistry"), "other meanings stay");
+    assert(views.join() === "2", "hidden cards aren't views");
+    assert((await define("xylem")).content.startsWith("🟡"), "no exam subject means unknown");
+
+    assert(!(await suggest("define", "momentum")).length, "no /define suggestions");
+    assert((await suggest("define", "half")).join() === "id:2", "allowed subjects only");
+    for (const subcommand of ["edit", "delete"]) {
+      assert(!(await suggest("definition", "momentum", { subcommand })).length, `no ${subcommand} suggestions`);
+      assert(
+        (await suggest("definition", "momentum", { subcommand, roles: [ROLE.hlpHead] })).length === 1,
+        `approvers can still ${subcommand}`,
+      );
+    }
+    const chapters = await send("autocomplete", {
+      commandName: "definition",
+      options: strings({ focused: { name: "chapter", value: "" }, subject: "physics" }, "add"),
+    });
+    assert(chapters[0].payload.length === 0, "no chapter suggestions");
+  });
+
+  cardsConfig({ disabledExamSubject: "physics" });
+  await withDefinitions(docs, {}, async () => {
+    assert((await define("momentum")).content.startsWith("🟡"), "a disabled exam subject is hidden");
+  });
+}
+
+async function testRestrictedChanges() {
+  cardsConfig();
+  const docs = [def(5, "physics", "Momentum")];
+  const button = (roles) => send("button", { customId: "definition:suggest:5", roles });
+  const command = (subcommand, roles) =>
+    send("command", {
+      commandName: "definition",
+      roles,
+      options: strings(
+        { term: subcommand === "add" ? "Impulse" : "id:5", subject: "physics", definition: "x", reason: "x" },
+        subcommand,
+      ),
+    });
+
+  await withDefinitions(docs, { restricted: ["physics"] }, async () => {
+    const [pressed] = await button([]);
+    assert(pressed.method === "reply" && pressed.payload.ephemeral, "Suggest improvement is blocked");
+    assert(pressed.payload.content.startsWith("🔴"), "with the reason");
+    for (const subcommand of ["add", "edit", "delete"]) {
+      const result = shown(await command(subcommand, [ROLE.physicsHelper]));
+      assert(result.content.startsWith("🔴"), `/definition ${subcommand} is blocked`);
+    }
+    const modal = await send("modal", {
+      customId: "definition:edit-modal:5:1",
+      fields: { getTextInputValue: () => "x" },
+    });
+    assert(shown(modal).content.startsWith("🔴"), "a form opened earlier is blocked");
+
+    assert((await button([ROLE.hlpHead]))[0].method === "showModal", "approvers can edit");
+    assert((await command("edit", [ROLE.hlpHead]))[0].method === "showModal", "with the command too");
+
+    const pending = { requestId: 9, type: "create", status: "pending", subjectId: "physics", proposed: docs[0] };
+    await withStubs([[DefinitionRequest, "findOne", () => query(pending)]], async () => {
+      const review = (roles) => send("button", { customId: "definition:review-edit:9", roles });
+      assert((await review([ROLE.hlpHead]))[0].method === "showModal", "review isn't restricted");
+      assert((await review([]))[0].payload.content.includes("Only definition approvers"), "or opened up");
+    });
+  });
+  await withDefinitions(docs, {}, async () => {
+    assert((await button([]))[0].method === "showModal", "members can suggest when unrestricted");
+  });
+}
+
+async function testCardAccess() {
+  cardsConfig({ roles: { define: ["admin"], "definition edit": ["admin"] } });
+  await withDefinitions(HALF_LIFE, {}, async () => {
+    assert(!(await suggest("define", "half")).length, "autocomplete follows the role gate");
+    assert(!(await suggest("definition", "half", { subcommand: "edit" })).length, "for edits too");
+    const [denied] = await send("menu", {
+      customId: `definition:pick:${USER.member}`,
+      values: ["id:1"],
+    });
+    assert(denied.payload.content.includes("permission"), "so does the menu");
+    assert((await suggest("define", "half", { roles: [ROLE.admin] })).length === 2, "allowed roles");
+  });
+}
+
 async function main() {
   const original = tryGetGuildConfig();
   setGuildConfig(testConfig());
@@ -614,6 +1032,19 @@ async function main() {
     await testHelperEditsOwnDefinitionDirectly();
     await testHelperEditOfOthersGoesToReview();
     await testUnchangedEditIsIgnored();
+
+    const client = { on: (_event, handler) => cardListeners.push(handler) };
+    require("../systems/commands.js")(client);
+    definitionsSystem(client);
+    // The study policy logs each subject it can't confirm.
+    console.warn = () => {};
+    await testCardsOffKeepsOldBehaviour();
+    await testSeveralMeanings();
+    await testBoards();
+    await testExtras();
+    await testRestrictedSubjects();
+    await testRestrictedChanges();
+    await testCardAccess();
   } finally {
     setGuildConfig(original);
   }

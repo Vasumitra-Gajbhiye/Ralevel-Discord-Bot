@@ -2,6 +2,7 @@
 
 import {
   FORMULA_CARDS,
+  FORMULA_COURSES,
   getCardApprovalKey,
   getCardSources,
 } from "@ralevel/shared/formulaCards";
@@ -30,7 +31,7 @@ export function FormulaCardReview({ approvedCards, onChange }: Props) {
           until it is approved again.
         </p>
       </div>
-      {Object.values(STUDY_COURSES).map((course) => (
+      {FORMULA_COURSES.map((code) => STUDY_COURSES[code]).map((course) => (
         <div key={course.code} className="stack" style={{ gap: "0.75rem" }}>
           <strong>
             {course.name} {course.code}

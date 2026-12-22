@@ -11,6 +11,9 @@ const DEFINITION_LIMITS = {
   note: 500,
   label: 100,
   maxPendingPerUser: 50,
+  example: 500,
+  confusedTerm: 100,
+  confusedNote: 300,
 };
 
 const DEFAULT_DEFINITION_SUBJECTS = [
@@ -171,6 +174,43 @@ function normalizeDefinitionsConfig(raw) {
   };
 }
 
+/**
+ * Validate the reviewed extras of a definition (Definition.extras).
+ * `resourceId` is only trimmed: the caller checks it against the catalogue.
+ * @returns {{ ok: true, extras: object } | { ok: false, errors: string[] }}
+ */
+function normalizeDefinitionExtras(raw) {
+  const input = raw && typeof raw === "object" ? raw : {};
+  const extras = {};
+  const errors = [];
+  for (const field of ["example", "confusedTerm", "confusedNote", "resourceId"]) {
+    const value = input[field] ?? "";
+    if (typeof value !== "string") {
+      errors.push(`${field} must be text.`);
+      continue;
+    }
+    extras[field] = value.trim();
+    if (extras[field].length > DEFINITION_LIMITS[field]) {
+      errors.push(`${field} must be ${DEFINITION_LIMITS[field]} characters or fewer.`);
+    }
+  }
+  if (errors.length) return { ok: false, errors };
+
+  if (!extras.confusedTerm !== !extras.confusedNote) {
+    errors.push("Give both the commonly confused term and how it differs.");
+  }
+  if (!Object.values(extras).some(Boolean)) {
+    errors.push("Add an example, a commonly confused term or a link.");
+  }
+  return errors.length ? { ok: false, errors } : { ok: true, extras };
+}
+
+/** Extras still describe this text: any later edit bumps the revision. */
+function getCurrentExtras(definition) {
+  const { extras } = definition;
+  return extras && extras.forRevision === (definition.revision ?? 1) ? extras : null;
+}
+
 module.exports = {
   DEFINITION_LIMITS,
   DEFAULT_DEFINITION_SUBJECTS,
@@ -179,4 +219,6 @@ module.exports = {
   normalizeTermKey,
   slugifyEntryId,
   normalizeDefinitionsConfig,
+  normalizeDefinitionExtras,
+  getCurrentExtras,
 };

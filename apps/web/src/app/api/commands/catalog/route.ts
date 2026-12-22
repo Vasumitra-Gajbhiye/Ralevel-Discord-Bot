@@ -80,6 +80,8 @@ export async function GET() {
           // Context menus ("Give Rep") have no slash, description or options.
           contextMenu: !isChatInputPayload(catalogCommand?.payload),
           defaultEphemeral: DEFAULT_COMMAND_EPHEMERAL[name] ?? false,
+          // Replies stay private whatever commandEphemeral says ("resource").
+          alwaysPrivate: catalogCommand?.alwaysPrivate === true,
           // Role gates and ephemeral settings stored per subcommand ("sticky add").
           subcommands: (catalogCommand?.subcommandSettings ?? []).map((key) => {
             const subName = key.slice(name.length + 1);

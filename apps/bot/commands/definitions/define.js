@@ -1,4 +1,4 @@
-const { Definition, DEFINITION_LIMITS } = require("@ralevel/db");
+const { DEFINITION_LIMITS } = require("@ralevel/db");
 const { SlashCommandBuilder } = require("discord.js");
 const {
   getDefinitionsConfig,
@@ -12,6 +12,13 @@ const {
   buildDefinitionEmbed,
   buildSuggestRow,
 } = require("../../utils/definitions");
+const {
+  DEFINE_SETTING_KEY,
+  countView,
+  getSearchScope,
+  isCardsOn,
+  lookupDefinition,
+} = require("../../utils/definitionCards");
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -51,6 +58,7 @@ module.exports = {
     const results = await searchDefinitions(focused.value, {
       subjectId: interaction.options.getString("subject"),
       boardId: interaction.options.getString("board"),
+      ...(await getSearchScope(interaction, DEFINE_SETTING_KEY)),
     });
     return interaction.respond(results.map(definitionChoice));
   },
@@ -66,6 +74,18 @@ module.exports = {
       boardId: interaction.options.getString("board"),
     };
 
+    if (isCardsOn()) {
+      await interaction.deferReply();
+      return interaction.editReply(
+        await lookupDefinition({
+          raw,
+          scope,
+          userId: interaction.user.id,
+          guild: interaction.guild,
+        }),
+      );
+    }
+
     const { definition, others } = await resolveDefinition(raw, scope);
 
     if (!definition) {
@@ -80,11 +100,7 @@ module.exports = {
       });
     }
 
-    Definition.updateOne(
-      { definitionId: definition.definitionId },
-      { $inc: { views: 1 } },
-      { timestamps: false },
-    ).catch((err) => console.error("[define] Failed to count view:", err));
+    countView(definition);
 
     const alsoIn = others.length
       ? `Also defined in: ${others.map(definitionScopeLabel).join(", ")}. Pick one from the suggestions to see it.`

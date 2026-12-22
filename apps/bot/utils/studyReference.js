@@ -1,6 +1,7 @@
 /**
- * What /study table, element and formula share: the feature switch, the
- * restriction check for a course and the plain-text and menu replies.
+ * What /study table, element and formula and /resource share: search text and
+ * course names, the restriction check for a course and the plain-text and menu
+ * replies.
  */
 const { ActionRowBuilder, StringSelectMenuBuilder } = require("discord.js");
 const { STUDY_COURSES } = require("@ralevel/shared/studySources");
@@ -11,17 +12,36 @@ const REFERENCE_FEATURE = "reference";
 const REFERENCE_COLOR = 0x3498db;
 const ELEMENT_MENU_PREFIX = "study:element:";
 const FORMULA_MENU_PREFIX = "study:formula:";
+const RESOURCE_MENU_PREFIX = "resource:pick:";
 const MAX_OPTIONS = 25;
+
+const COURSE_WORDS = {
+  9701: /\b(?:9701|chemistry|chem)\b/,
+  9702: /\b(?:9702|physics|phys)\b/,
+  9708: /\b(?:9708|economics|econ|eco)\b/,
+};
+// Naming one of these means Cambridge A Level content isn't what was asked for.
+const OTHER_BOARDS =
+  /\b(?:edexcel|pearson|ial|aqa|ocr|wjec|eduqas|ccea|sqa|ib|i?gcse|o[\s-]?levels?)\b/;
+
+/** Lowercase search text without compatibility characters or apostrophes. */
+function plain(value) {
+  return String(value ?? "").normalize("NFKC").toLowerCase().replace(/['’]/g, "");
+}
+
+function courseLabel(code) {
+  return `${STUDY_COURSES[code].name} ${code}`;
+}
 
 /**
  * Restrictions for a course ("9701"). Uses the exam subject with that syllabus
  * code, or else the one named after the course ("Chemistry").
  */
-function checkCourseAccess(course, guild) {
+function checkCourseAccess(course, guild, feature = REFERENCE_FEATURE) {
   const subject =
     findStudySubject(course) ?? findStudySubject(STUDY_COURSES[course].name);
   return checkStudyAccess({
-    feature: REFERENCE_FEATURE,
+    feature,
     subject: subject?.id ?? course,
     guild,
   });
@@ -36,11 +56,12 @@ function buildDisabledMessage() {
   return buildNotice("Reference cards aren't turned on in this server.");
 }
 
-function buildBlockedMessage(decision) {
+/** `hidden` names what isn't shown: "Its reference cards are hidden for now." */
+function buildBlockedMessage(decision, hidden = "reference cards") {
   if (decision.state === STUDY_STATES.disabled) return buildDisabledMessage();
   const icon = decision.state === STUDY_STATES.restricted ? "🔴" : "🟡";
   return buildNotice(
-    `${icon} ${decision.displayReason} Its reference cards are hidden for now. Server rules: <${REGULATIONS_URL}>`,
+    `${icon} ${decision.displayReason} Its ${hidden} are hidden for now. Server rules: <${REGULATIONS_URL}>`,
   );
 }
 
@@ -65,7 +86,12 @@ module.exports = {
   REFERENCE_COLOR,
   ELEMENT_MENU_PREFIX,
   FORMULA_MENU_PREFIX,
+  RESOURCE_MENU_PREFIX,
   MAX_OPTIONS,
+  COURSE_WORDS,
+  OTHER_BOARDS,
+  plain,
+  courseLabel,
   checkCourseAccess,
   buildNotice,
   buildDisabledMessage,

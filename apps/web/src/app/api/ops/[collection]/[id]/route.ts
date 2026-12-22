@@ -58,6 +58,8 @@ export async function PATCH(
     }
     const body = await request.json();
     delete body._id;
+    // Reviewed separately, in /api/definitions/[id]/extras.
+    if (collection === "definitions") delete body.extras;
 
     // User model uses string _id
     const updated = await Model.findByIdAndUpdate(id, body, {

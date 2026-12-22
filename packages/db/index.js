@@ -32,6 +32,7 @@ const TaskDisplay = require("./src/models/taskDisplay");
 const HelperRole = require("./src/models/helperRole");
 const Definition = require("./src/models/definition");
 const DefinitionRequest = require("./src/models/definitionRequest");
+const ResourceStat = require("./src/models/resourceStat");
 const GuildConfig = require("./src/models/guildConfig");
 const DashboardAccess = require("./src/models/dashboardAccess");
 const ExamSession = require("./src/models/examSession");
@@ -62,6 +63,8 @@ const {
   normalizeTermKey,
   slugifyEntryId,
   normalizeDefinitionsConfig,
+  normalizeDefinitionExtras,
+  getCurrentExtras,
 } = require("./src/definitionsConfig");
 const {
   EXAM_LOCKING_LIMITS,
@@ -127,6 +130,7 @@ module.exports = {
   HelperRole,
   Definition,
   DefinitionRequest,
+  ResourceStat,
   GuildConfig,
   DashboardAccess,
   ExamSession,
@@ -152,6 +156,8 @@ module.exports = {
   normalizeTermKey,
   slugifyEntryId,
   normalizeDefinitionsConfig,
+  normalizeDefinitionExtras,
+  getCurrentExtras,
   EXAM_LOCKING_LIMITS,
   buildDefaultExamLocking,
   normalizeExamLockingConfig,

@@ -61,6 +61,10 @@
       "types": "./src/formulaCards.d.ts",
       "default": "./src/formulaCards.js"
     },
+    "./resourceCatalogue": {
+      "types": "./src/resourceCatalogue.d.ts",
+      "default": "./src/resourceCatalogue.js"
+    },
     "./studySources": {
       "types": "./src/studySources.d.ts",
       "default": "./src/studySources.js"

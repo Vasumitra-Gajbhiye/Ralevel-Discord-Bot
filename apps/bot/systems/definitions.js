@@ -1,5 +1,6 @@
 /**
- * Definitions buttons and modals:
+ * Definitions menus, buttons and modals:
+ *  - The menu /define shows when a term has several meanings
  *  - "Suggest improvement" on /define results (and the /definition edit modal)
  *  - Approve / Edit & approve / Reject on review requests
  * Custom IDs carry the IDs they act on, so buttons keep working after restarts.
@@ -31,12 +32,41 @@ const {
   notifyRequester,
 } = require("../utils/definitionActions");
 
+const {
+  DEFINE_SETTING_KEY,
+  getContributionBlock,
+  lookupDefinition,
+} = require("../utils/definitionCards");
+const { canUseCommand } = require("../utils/studyPolicy");
+
 const DISABLED_MESSAGE = "📘 Definitions are currently turned off.";
 const NOT_APPROVER_MESSAGE =
   "❌ Only definition approvers can review requests.";
 
 function ephemeral(content) {
   return { content, ephemeral: true };
+}
+
+/* ================= CHOOSE A MEANING ================= */
+
+async function handlePick(interaction, userId) {
+  if (interaction.user.id !== userId) {
+    return interaction.reply(
+      ephemeral("This menu belongs to someone else. Run the command yourself to use it."),
+    );
+  }
+  // Roles may have changed since the menu was sent.
+  if (!canUseCommand(DEFINE_SETTING_KEY, interaction.member)) {
+    return interaction.reply(ephemeral("❌ You do not have permission to use this command."));
+  }
+  await interaction.deferUpdate();
+  return interaction.editReply(
+    await lookupDefinition({
+      raw: interaction.values[0],
+      userId,
+      guild: interaction.guild,
+    }),
+  );
 }
 
 /* ================= SUGGEST / EDIT ================= */
@@ -46,6 +76,8 @@ async function openEditModal(interaction, definitionId) {
   if (!definition) {
     return interaction.reply(ephemeral("❌ That definition no longer exists."));
   }
+  const blocked = await getContributionBlock(interaction, definition.subjectId);
+  if (blocked) return interaction.reply({ ...blocked, ephemeral: true });
   return interaction.showModal(buildEditModal(definition));
 }
 
@@ -61,6 +93,8 @@ async function handleEditSubmit(interaction, definitionId, baseRevision) {
   if (!definition) {
     return interaction.editReply("❌ That definition no longer exists.");
   }
+  const blocked = await getContributionBlock(interaction, definition.subjectId);
+  if (blocked) return interaction.editReply(blocked);
 
   const { content: raw, note } = readContentFromModal(interaction);
   const cleaned = cleanContent(raw);
@@ -242,7 +276,8 @@ async function handleModal(interaction, action, id, extra) {
 
 module.exports = function definitionsSystem(client) {
   client.on(Events.InteractionCreate, async (interaction) => {
-    if (!interaction.isButton() && !interaction.isModalSubmit()) return;
+    const isMenu = interaction.isStringSelectMenu();
+    if (!isMenu && !interaction.isButton() && !interaction.isModalSubmit()) return;
     if (!interaction.customId.startsWith("definition:")) return;
 
     const [, action, rawId, extra] = interaction.customId.split(":");
@@ -252,7 +287,10 @@ module.exports = function definitionsSystem(client) {
       if (!getDefinitionsConfig().enabled) {
         return await interaction.reply(ephemeral(DISABLED_MESSAGE));
       }
-      if (interaction.isButton()) {
+      if (isMenu) {
+        // A user ID is too long for Number.
+        if (action === "pick") await handlePick(interaction, rawId);
+      } else if (interaction.isButton()) {
         await handleButton(interaction, action, id);
       } else {
         await handleModal(interaction, action, id, extra);

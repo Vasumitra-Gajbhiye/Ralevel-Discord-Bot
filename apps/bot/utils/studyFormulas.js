@@ -4,6 +4,7 @@
  */
 const { EmbedBuilder } = require("discord.js");
 const {
+  FORMULA_COURSES,
   getApprovedCards,
   getCardSources,
 } = require("@ralevel/shared/formulaCards");
@@ -12,8 +13,10 @@ const { truncate } = require("./definitions");
 const { tryGetGuildConfig } = require("./guildConfigStore");
 const { isStudyFeatureEnabled } = require("./studyPolicy");
 const {
+  COURSE_WORDS,
   FORMULA_MENU_PREFIX,
   MAX_OPTIONS,
+  OTHER_BOARDS,
   REFERENCE_COLOR,
   REFERENCE_FEATURE,
   buildBlockedMessage,
@@ -21,25 +24,16 @@ const {
   buildNotice,
   buildReferenceMenu,
   checkCourseAccess,
+  courseLabel,
+  plain,
 } = require("./studyReference");
 
-const COURSE_CODES = Object.keys(STUDY_COURSES);
-const COURSE_WORDS = {
-  9701: /\b(?:9701|chemistry|chem)\b/,
-  9702: /\b(?:9702|physics|phys)\b/,
-};
+const COURSE_CODES = FORMULA_COURSES;
 // Words that never change which card is meant.
 const FILLER_WORDS =
   /\b(?:cambridge|cie|caie|as|a2|a[\s-]?levels?|formula[es]?|equations?|what|is|the|for|of)\b/g;
-// Naming one of these means a Cambridge 9701 or 9702 card isn't what was asked for.
-const OTHER_BOARDS =
-  /\b(?:edexcel|pearson|ial|aqa|ocr|wjec|eduqas|ccea|sqa|ib|i?gcse|o[\s-]?levels?)\b/;
 
 /* ================= SEARCH ================= */
-
-function plain(value) {
-  return String(value ?? "").normalize("NFKC").toLowerCase().replace(/['’]/g, "");
-}
 
 /** "Newton's Second Law" -> "newtons second law" */
 function textKey(value) {
@@ -122,10 +116,6 @@ async function checkCourses(courses, guild) {
 }
 
 const coursesOf = (cards) => [...new Set(cards.map((c) => c.course))];
-
-function courseLabel(code) {
-  return `${STUDY_COURSES[code].name} ${code}`;
-}
 
 /** Autocomplete choices: approved cards in courses that aren't restricted. */
 async function formulaChoices({ query, course, guild }) {

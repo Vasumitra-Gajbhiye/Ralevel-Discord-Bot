@@ -190,7 +190,7 @@ const pick = (subjectId, props = {}) =>
 function testRegistration() {
   const entries = loadCommandPayloads(path.join(__dirname, "..", "commands"));
   const counts = assertCommandLimits(entries.map((e) => e.payload));
-  assert(counts.chatInput === 98 && counts.message === 1, `98 slash + 1 message commands, got ${JSON.stringify(counts)}`);
+  assert(counts.chatInput === 99 && counts.message === 1, `99 slash + 1 message commands, got ${JSON.stringify(counts)}`);
   const names = entries.map((e) => e.name);
   assert(new Set(names).size === names.length, "no duplicate command names");
 

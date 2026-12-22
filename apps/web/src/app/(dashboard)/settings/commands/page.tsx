@@ -25,6 +25,8 @@ type CatalogCommand = {
   editableMetadata: EditableMetadata;
   contextMenu: boolean;
   defaultEphemeral: boolean;
+  /** Replies are private whatever is saved here */
+  alwaysPrivate: boolean;
   subcommands: CatalogSubcommand[];
 };
 
@@ -489,7 +491,7 @@ export default function CommandsPage() {
                 .sort((a, b) => a.effectiveName.localeCompare(b.effectiveName))
                 .flatMap((command) => {
                   const cmd = command.name;
-                  const isEphemeral = ephemeral[cmd] ?? false;
+                  const isEphemeral = command.alwaysPrivate || (ephemeral[cmd] ?? false);
                   const perSubcommand = command.subcommands.length > 0;
 
                   const subcommandRows = command.subcommands.map((sub) => {
@@ -573,17 +575,21 @@ export default function CommandsPage() {
                                 type="button"
                                 className="btn btn-icon"
                                 aria-label={
-                                  isEphemeral
-                                    ? "Visible only to user (click to show to everyone)"
-                                    : "Visible to everyone (click to show only to user)"
+                                  command.alwaysPrivate
+                                    ? "Always visible only to user"
+                                    : isEphemeral
+                                      ? "Visible only to user (click to show to everyone)"
+                                      : "Visible to everyone (click to show only to user)"
                                 }
                                 title={
-                                  isEphemeral
-                                    ? "Visible only to user"
-                                    : "Visible to everyone"
+                                  command.alwaysPrivate
+                                    ? "Always visible only to user"
+                                    : isEphemeral
+                                      ? "Visible only to user"
+                                      : "Visible to everyone"
                                 }
                                 onClick={() => toggleCommandEphemeral(cmd)}
-                                disabled={saving || modalSaving}
+                                disabled={saving || modalSaving || command.alwaysPrivate}
                               >
                                 {isEphemeral ? (
                                   <EyeClosedIcon />

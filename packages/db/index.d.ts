@@ -34,6 +34,7 @@ export declare const TaskDisplay: Model<any>;
 export declare const HelperRole: Model<any>;
 export declare const Definition: Model<any>;
 export declare const DefinitionRequest: Model<any>;
+export declare const ResourceStat: Model<any>;
 export declare const GuildConfig: Model<any>;
 export declare const DashboardAccess: Model<any>;
 export declare const ExamSession: Model<any>;
@@ -116,6 +117,9 @@ export declare const DEFINITION_LIMITS: {
   note: number;
   label: number;
   maxPendingPerUser: number;
+  example: number;
+  confusedTerm: number;
+  confusedNote: number;
 };
 export declare const DEFAULT_DEFINITION_SUBJECTS: { id: string; label: string }[];
 export declare const DEFAULT_DEFINITION_BOARDS: { id: string; label: string }[];
@@ -125,6 +129,16 @@ export declare function slugifyEntryId(label: string): string;
 export declare function normalizeDefinitionsConfig(
   raw: unknown,
 ): { ok: true; definitions: DefinitionsConfig } | { ok: false; errors: string[] };
+export type DefinitionExtras = {
+  example: string;
+  confusedTerm: string;
+  confusedNote: string;
+  /** Resource.id in @ralevel/shared/resourceCatalogue, or "" */
+  resourceId: string;
+};
+export declare function normalizeDefinitionExtras(
+  raw: unknown,
+): { ok: true; extras: DefinitionExtras } | { ok: false; errors: string[] };
 export type ExamSubject = {
   id: string;
   label: string;

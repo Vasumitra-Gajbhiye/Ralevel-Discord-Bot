@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { Pagination } from "@/components/Pagination";
 import { useGuildConfig } from "@/lib/useGuildConfig";
 import { useOpsCollection } from "@/lib/useOpsCollection";
+import { ExtrasModal, isExtrasOutdated, type DefinitionExtras } from "./ExtrasModal";
 
 const PAGE_SIZE = 25;
 
@@ -29,6 +30,8 @@ type Definition = {
   authorTag: string;
   contributors: { userId: string; userTag: string }[];
   views: number;
+  revision?: number;
+  extras?: DefinitionExtras;
 };
 
 type DefinitionRequest = {
@@ -64,6 +67,7 @@ export default function OpsDefinitionsPage() {
     pageSize: PAGE_SIZE,
   });
   const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
+  const [reviewing, setReviewing] = useState<Definition | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const subjectLabels = useMemo(
@@ -135,7 +139,8 @@ export default function OpsDefinitionsPage() {
           <p className="muted" style={{ margin: 0, fontSize: "0.85rem" }}>
             Edits save when you leave a field. Changing a term here doesn&apos;t
             check for duplicates in the same subject — the save fails if one
-            exists.
+            exists. Examples appear on /define while Definition cards is on in Study
+            tools. Editing a definition hides its example until you check it again.
           </p>
           <div className="table-wrap">
             <table className="data">
@@ -148,6 +153,7 @@ export default function OpsDefinitionsPage() {
                   <th>Chapter / topic</th>
                   <th>Credits</th>
                   <th>Views</th>
+                  <th>Example</th>
                   <th />
                 </tr>
               </thead>
@@ -210,6 +216,16 @@ export default function OpsDefinitionsPage() {
                       ) : null}
                     </td>
                     <td className="mono">{d.views ?? 0}</td>
+                    <td>
+                      <button type="button" className="btn" onClick={() => setReviewing(d)}>
+                        {d.extras ? "Edit" : "Add"}
+                      </button>
+                      {isExtrasOutdated(d) ? (
+                        <div style={{ fontSize: "0.8rem", color: "var(--warn-text)" }}>
+                          ⚠ Hidden, needs checking
+                        </div>
+                      ) : null}
+                    </td>
                     <td>
                       <button
                         type="button"
@@ -343,6 +359,18 @@ export default function OpsDefinitionsPage() {
           />
         </div>
       </div>
+
+      {reviewing ? (
+        <ExtrasModal
+          definition={reviewing}
+          scope={scopeLabel(reviewing.subjectId, reviewing.boardId)}
+          onClose={() => setReviewing(null)}
+          onSaved={() => {
+            setReviewing(null);
+            void definitions.load();
+          }}
+        />
+      ) : null}
 
       <ConfirmModal
         open={pendingDelete !== null}

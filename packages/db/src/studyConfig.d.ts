@@ -10,6 +10,8 @@ export type StudyConfig = {
   scheduleConfirmedUntil: string;
   /** "<card ID>:<revision>" of each formula card a reviewer approved */
   approvedCards: string[];
+  /** IDs of /resource links that members must not be shown */
+  withdrawnResources: string[];
 };
 export declare const STUDY_FEATURES: StudyFeature[];
 export declare function buildDefaultStudy(): StudyConfig;
