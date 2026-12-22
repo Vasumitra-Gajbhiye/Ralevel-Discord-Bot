@@ -13,6 +13,8 @@ Complete developer documentation for the r/alevel Discord bot.
 
 | Document | Description |
 |----------|-------------|
+| [Community roadmap](community-roadmap.md) | Ranked product ideas for students, helpers and moderators |
+| [Community pilot](community-pilot.md) | Rollout, acceptance examples and success measures |
 | [Setup](setup.md) | Local development setup and first run |
 | [Environment Variables](environment-variables.md) | All configuration variables |
 | [Architecture](architecture.md) | Project structure, startup flow, design decisions |

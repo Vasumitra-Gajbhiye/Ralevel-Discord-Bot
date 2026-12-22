@@ -126,8 +126,8 @@ Assume one developer, a website maintainer for the catalogue, two subject review
 | Window | Deliverable and owner | Decision before expanding |
 | --- | --- | --- |
 | Days 1–7 | Mod lead samples unanswered questions and repeat links. Subject leads collect 40 test searches. Developer confirms visibility, locks and catalogue coverage. | Choose two staffed channels. Confirm a reliable official source for every time-sensitive card. |
-| Days 8–21 | Developer ships a private `/resource` pilot with reviewed links, feedback, glossary entry points and a report path. Website owner tests deep links on mobile. | Pass the [pilot checks](community-pilot.md). Fix the most common misses before adding subjects. |
-| Days 22–45 | Mod lead and developer test exam restrictions, duplicate reports and shift handover. Helpers pilot structured requests and solved replies in one subject. | Simulate overlapping locks, restart and an abandoned claim. Expand only if questions get answered with manageable ping volume. |
+| Days 8–21 | Developer tests `/resource` in a test guild with reviewed links, feedback, glossary entry points and a report path. Website owner tests deep links on mobile. | Pass the search cases in the [pilot checks](community-pilot.md). Fix the most common misses. |
+| Days 22–45 | Mod lead and developer test exam restrictions, duplicate reports and shift handover before opening search to students. Helpers then pilot structured requests and solved replies in one subject. | Simulate overlapping locks, restart and an abandoned claim. Expand only if questions get answered with manageable ping volume. |
 | Days 46–65 | Subject leads add a small set of exact paper pairs and publish the first reusable answers. Trial a private retry list. | Check wrong-variant reports, repeat use, reviewer workload and data deletion. |
 | Days 66–90 | Compare results across the two subjects. Trial one clinic, results guide or timetable guide according to the next exam milestone. | Expand what helped, retire ignored prompts and publish a short aggregate summary for the community. |
 
