@@ -9,6 +9,7 @@
     "prestart": "node scripts/export-command-catalog.js",
     "start": "node index.js",
     "dev": "nodemon index.js",
+    "verify:rule-sync": "node scripts/verify-rule-sync.js",
     "verify:rank": "node scripts/verify-rank-system.js",
     "verify:mod-points": "node scripts/verify-mod-points.js",
     "verify:poll-votes": "node scripts/verify-poll-votes.js",

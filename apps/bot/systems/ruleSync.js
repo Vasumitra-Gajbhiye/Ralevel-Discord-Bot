@@ -31,6 +31,98 @@ function ensureDataDir() {
   }
 }
 
+// BlockNote inline content: text nodes, plus links that wrap more text nodes.
+function inlineText(content) {
+  if (!Array.isArray(content)) return "";
+  return content
+    .map((item) => (item?.type === "link" ? inlineText(item.content) : item?.text || ""))
+    .join("");
+}
+
+/**
+ * The website renders legal pages client-side, so the rules are only present in
+ * the Next.js data embedded in the page's scripts, as a BlockNote document.
+ * @param {import('cheerio').CheerioAPI} $
+ * @returns {object[] | null}
+ */
+function extractBlocks($) {
+  let payload = "";
+  $("script").each((_, el) => {
+    const match = $(el)
+      .text()
+      .match(/^self\.__next_f\.push\((\[1,[\s\S]*\])\)$/);
+    if (!match) return;
+    try {
+      payload += JSON.parse(match[1])[1];
+    } catch {
+      // Not a data chunk we can read; skip it.
+    }
+  });
+
+  const marker = '"initialContent":[';
+  const start = payload.indexOf(marker);
+  if (start === -1) return null;
+
+  // Find the end of the array, ignoring brackets inside strings.
+  const from = start + marker.length - 1;
+  let depth = 0;
+  let inString = false;
+  for (let i = from; i < payload.length; i += 1) {
+    const char = payload[i];
+    if (inString) {
+      if (char === "\\") i += 1;
+      else if (char === '"') inString = false;
+    } else if (char === '"') inString = true;
+    else if (char === "[") depth += 1;
+    else if (char === "]") {
+      depth -= 1;
+      if (depth === 0) return JSON.parse(payload.slice(from, i + 1));
+    }
+  }
+  return null;
+}
+
+/**
+ * @param {object[]} blocks
+ * @returns {{ sections: Record<string, Section>, rules: Record<string, Rule> }}
+ */
+function parseBlocks(blocks) {
+  /** @type {Record<string, Section>} */
+  const sections = {};
+  /** @type {Record<string, Rule>} */
+  const rules = {};
+  let section = null;
+  let rule = null;
+
+  for (const block of blocks) {
+    const text = inlineText(block?.content).trim();
+
+    if (block?.type === "heading") {
+      rule = null;
+      const ruleMatch = text.match(/^(\d+\.\d+)\s+(.+)$/);
+      if (ruleMatch && section) {
+        rule = { id: ruleMatch[1], section: section.id, title: ruleMatch[2].trim(), body: "" };
+        continue;
+      }
+      const sectionMatch = text.match(/^Section\s+(\d+)\s*[—–-]\s*(.+)$/i);
+      section = sectionMatch
+        ? { id: sectionMatch[1], title: sectionMatch[2].trim() }
+        : null;
+      continue;
+    }
+
+    if (!rule || !text) continue;
+    if (!rules[rule.id]) {
+      rules[rule.id] = rule;
+      sections[rule.section] ??= { title: section.title, ruleIds: [] };
+      sections[rule.section].ruleIds.push(rule.id);
+    }
+    rule.body += rule.body ? `\n${text}` : text;
+  }
+
+  return { sections, rules };
+}
+
 /**
  * @param {string} html
  * @returns {RegulationsCache}
@@ -61,6 +153,17 @@ function parseRegulations(html) {
     });
   }
 
+  const blocks = extractBlocks($);
+  if (blocks) {
+    return {
+      source: REGULATIONS_URL,
+      fetchedAt: new Date().toISOString(),
+      lastUpdatedLabel,
+      ...parseBlocks(blocks),
+    };
+  }
+
+  // Older page layout with the rules in the HTML itself.
   $("section[id^='section']").each((_, sectionEl) => {
     const $section = $(sectionEl);
     const sectionIdAttr = $section.attr("id") || "";

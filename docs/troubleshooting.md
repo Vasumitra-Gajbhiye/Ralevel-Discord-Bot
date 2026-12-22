@@ -51,7 +51,9 @@ Error: REDIS_URL is required
 
 **Fix:**
 
-1. Check what Discord has actually accepted. With `PRIVILEGED_INTENTS=auto` (the default), the startup log line `[intents] mode=auto members=… messageContent=…` shows the intents after a successful login. Earlier versions used application flags that could omit approved intents and logged both intents as off even without a 4014 rejection.
+1. Check what Discord has actually accepted. With `PRIVILEGED_INTENTS=auto` (the default), the startup log line `[intents] mode=auto members=… messageContent=…` shows the intents after a successful login.
+   To see what the application itself has, read `flags` from `GET /applications/@me` with the production bot token. If both the normal and `_LIMITED` flags are missing for Server Members (bits 14/15) and Message Content (bits 18/19), neither intent is enabled for that application.
+   Enabling them with `PATCH /applications/@me` gives a clear answer about approval: Discord returns `APPLICATION_MAX_INTENTS_EXPOSURE_REACHED` ("It must be reviewed for Privileged Intents before any more can be added") when the app is over the user threshold without an approval in effect.
 2. To get the bot online right away, set `PRIVILEGED_INTENTS=auto` (or `false`) and restart. `auto` keeps any privileged intent Discord accepts and falls back to standard intents if both are refused. Dependent features degrade (see [`PRIVILEGED_INTENTS`](environment-variables.md#privileged_intents)).
 3. Under the threshold: Developer Portal → Your App → Bot → enable **Server Members Intent** and **Message Content Intent**, save, and restart.
 4. Over the threshold: apply for access through Privileged Intent Review in the Developer Portal. Once approved, restart; `auto` re-enables everything.
