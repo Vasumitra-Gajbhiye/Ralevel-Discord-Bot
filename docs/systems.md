@@ -630,6 +630,7 @@ Call it again for every autocomplete, button, modal and delayed action. Pass the
 
 - **Features** — one switch per feature group, all off by default. Existing configs need no migration. Groups that aren't built yet can't be turned on.
 - **Schedule is complete up to and including** — the date (UTC) up to which every exam is entered in Exam locking. This is how staff confirm there is nothing missing, including between exam series. Without a current date, subjects with no active lock show as "can't confirm". At most one year ahead.
+- **Saving from an old tab** — each save raises GuildConfig `studyRevision`, and a save based on an older revision is refused with a 409. The page keeps the unsaved edits; **Discard** loads the latest settings. Other settings pages don't have this check.
 
 **To enable `/study status`:**
 
@@ -639,7 +640,7 @@ Call it again for every autocomplete, button, modal and delayed action. Pass the
 
 **To disable:** turn off **Discussion status**. It stops within about 15 seconds. To hide `/study` from the command list too, restrict it in **Settings → Command visibility** and sync.
 
-**Verification:** `npm run verify:study-policy` and `npm run verify:study-status` (offline)
+**Verification:** `npm run verify:study-policy` and `npm run verify:study-status` in `apps/bot`, and `npm run verify:config-api` in `apps/web` (all offline)
 
 ---
 
