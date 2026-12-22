@@ -1,4 +1,5 @@
 const {
+  canUseCommand,
   checkStudyAccess,
   findStudySubject,
   isStudyFeatureEnabled,
@@ -6,10 +7,10 @@ const {
 } = require("../../utils/studyPolicy");
 const {
   STATUS_FEATURE,
+  STATUS_SETTING_KEY,
   buildDisabledMessage,
   buildStatusMessage,
   buildSubjectPicker,
-  canUseStudyStatus,
   subjectChoices,
 } = require("../../utils/studyStatus");
 
@@ -28,7 +29,10 @@ module.exports = {
 
   // Autocomplete skips the dispatcher's role gate, so check it here.
   async autocomplete(interaction) {
-    if (!isStudyFeatureEnabled(STATUS_FEATURE) || !canUseStudyStatus(interaction.member)) {
+    if (
+      !isStudyFeatureEnabled(STATUS_FEATURE) ||
+      !canUseCommand(STATUS_SETTING_KEY, interaction.member)
+    ) {
       return interaction.respond([]);
     }
     return interaction.respond(subjectChoices(interaction.options.getFocused()));

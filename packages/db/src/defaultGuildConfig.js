@@ -397,6 +397,8 @@ const DEFAULT_COMMAND_PERMISSIONS = {
   "my-xp": [],
   privacy: [],
   "study status": [],
+  "study table": [],
+  "study element": [],
   "Give Rep": [],
 };
 
@@ -490,6 +492,8 @@ const DEFAULT_COMMAND_EPHEMERAL = {
   "sticky log": true,
   "sticky resend": true,
   "study status": true,
+  "study table": true,
+  "study element": true,
   softban: false,
   "submit-cert-details": true,
   subreddit: false,

@@ -19,8 +19,8 @@ const STUDY_FEATURES = [
   {
     id: "reference",
     label: "Reference cards",
-    description: "Periodic table, element lookup and formulas.",
-    available: false,
+    description: "Periodic table and element lookup.",
+    available: true,
   },
   {
     id: "resources",

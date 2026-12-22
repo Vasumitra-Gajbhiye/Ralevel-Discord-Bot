@@ -2301,6 +2301,27 @@
                 "max_length": 100
               }
             ]
+          },
+          {
+            "type": 1,
+            "name": "table",
+            "description": "Open an interactive periodic table",
+            "options": []
+          },
+          {
+            "type": 1,
+            "name": "element",
+            "description": "Look up an element's symbol, position and relative atomic mass",
+            "options": [
+              {
+                "autocomplete": true,
+                "type": 3,
+                "name": "query",
+                "description": "Name, symbol or atomic number, e.g. magnesium, Mg or 12",
+                "required": true,
+                "max_length": 100
+              }
+            ]
           }
         ],
         "name": "study",
@@ -2308,7 +2329,9 @@
         "type": 1
       },
       "subcommandSettings": [
-        "study status"
+        "study status",
+        "study table",
+        "study element"
       ]
     },
     {

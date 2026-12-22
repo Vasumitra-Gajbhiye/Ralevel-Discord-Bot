@@ -52,6 +52,14 @@
     "./cambridgeSyllabuses": {
       "types": "./src/cambridgeSyllabuses.d.ts",
       "default": "./src/cambridgeSyllabuses.js"
+    },
+    "./elements": {
+      "types": "./src/elements.d.ts",
+      "default": "./src/elements.js"
+    },
+    "./studySources": {
+      "types": "./src/studySources.d.ts",
+      "default": "./src/studySources.js"
     }
   }
 }
