@@ -15,8 +15,10 @@ const {
 const {
   Definition,
   DEFINITION_LIMITS,
+  getCurrentExtras,
   normalizeTermKey,
 } = require("@ralevel/db");
+const { getResourceTitle } = require("@ralevel/shared/resourceCatalogue");
 const { tryGetGuildConfig, resolveRoleKeys } = require("./guildConfigStore");
 
 const DEFINITION_COLOR = "#2CDAF2";
@@ -179,12 +181,26 @@ function parseDefinitionRef(raw) {
   return { definitionId: null, text: value };
 }
 
-function buildScopeFilter({ subjectId, boardId } = {}) {
+/**
+ * `allowedSubjects` is set by utils/definitionCards.js when restricted subjects
+ * must be hidden, and absent otherwise.
+ */
+function buildScopeFilter({ subjectId, boardId, allowedSubjects } = {}) {
   const filter = {};
   if (subjectId && getSubject(subjectId)) filter.subjectId = subjectId;
+  if (allowedSubjects) {
+    filter.subjectId = {
+      $in: allowedSubjects.filter((id) => !filter.subjectId || id === filter.subjectId),
+    };
+  }
   // A board filter still includes definitions that apply to every board
   if (boardId && getBoard(boardId)) filter.boardId = { $in: [boardId, ""] };
   return filter;
+}
+
+/** Regex source for a term key where "half life" also finds "half-life". */
+function looseTermPattern(key) {
+  return escapeRegex(key).replace(/[\s-]+/g, "[\\s-]+");
 }
 
 function matchRank(termKey, key) {
@@ -201,7 +217,11 @@ function matchRank(termKey, key) {
 async function searchDefinitions(query, scope = {}, limit = MAX_CHOICES) {
   const key = normalizeTermKey(query);
   const filter = buildScopeFilter(scope);
-  if (key) filter.termKey = { $regex: escapeRegex(key) };
+  if (key) {
+    filter.termKey = {
+      $regex: scope.allowedSubjects ? looseTermPattern(key) : escapeRegex(key),
+    };
+  }
 
   const docs = await Definition.find(filter)
     .sort({ views: -1, termKey: 1 })
@@ -305,9 +325,8 @@ function boardChoices(query, { enabledOnly = true } = {}) {
  * Chapter/topic suggestions: values already used in the subject, with the
  * typed text offered first so new values can still be entered.
  */
-async function fieldValueChoices(field, query, subjectId) {
-  const filter = { [field]: { $ne: "" } };
-  if (subjectId && getSubject(subjectId)) filter.subjectId = subjectId;
+async function fieldValueChoices(field, query, scope) {
+  const filter = { [field]: { $ne: "" }, ...buildScopeFilter(scope) };
 
   const typed = cleanLine(query).slice(0, DEFINITION_LIMITS[field]);
   const lower = typed.toLowerCase();
@@ -351,13 +370,42 @@ function addScopeFields(embed, source) {
   );
 }
 
-function buildDefinitionEmbed(def) {
+/** Reviewed extras (Definition.extras). `resource` is a link that may be shown. */
+function addReviewedFields(embed, def, resource) {
+  const extras = getCurrentExtras(def);
+  if (extras?.example) embed.addFields({ name: "Example", value: extras.example });
+  if (extras?.confusedTerm) {
+    embed.addFields({
+      name: `Don't confuse it with: ${extras.confusedTerm}`,
+      value: extras.confusedNote,
+    });
+  }
+  if (resource) {
+    embed.addFields({
+      name: "Learn more",
+      value: `[${getResourceTitle(resource)}](${resource.url}) (${resource.publisher})`,
+    });
+  }
+}
+
+/**
+ * @param {object} def
+ * @param {{ resource: object | null } | null} [card]  set for the /define card
+ *   from the "Definition cards" study feature, which labels the subject and
+ *   board above the term and adds the reviewed extras
+ */
+function buildDefinitionEmbed(def, card = null) {
   const embed = new EmbedBuilder()
     .setColor(DEFINITION_COLOR)
     .setTitle(truncate(`📘 ${def.term}`, 256))
     .setDescription(def.definition);
 
-  addScopeFields(embed, def);
+  if (card) {
+    embed.setAuthor({ name: `${subjectLabel(def.subjectId)} · ${boardLabel(def.boardId)}` });
+    addReviewedFields(embed, def, card.resource);
+  } else {
+    addScopeFields(embed, def);
+  }
   if (def.chapter) {
     embed.addFields({ name: "Chapter", value: def.chapter, inline: true });
   }
@@ -680,6 +728,8 @@ module.exports = {
   contentChanged,
   toDefinitionRef,
   parseDefinitionRef,
+  buildScopeFilter,
+  looseTermPattern,
   searchDefinitions,
   resolveDefinition,
   findDefinitionByKey,

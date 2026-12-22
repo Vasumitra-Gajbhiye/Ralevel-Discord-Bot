@@ -14,6 +14,10 @@ const {
   buildDefinitionEmbed,
 } = require("../../utils/definitions");
 const {
+  getContributionBlock,
+  getContributionScope,
+} = require("../../utils/definitionCards");
+const {
   deleteDefinition,
   logDefinitionChange,
   findPendingRequest,
@@ -101,7 +105,10 @@ module.exports = {
     ),
 
   async autocomplete(interaction) {
-    const results = await searchDefinitions(interaction.options.getFocused());
+    const results = await searchDefinitions(
+      interaction.options.getFocused(),
+      await getContributionScope(interaction, "definition delete"),
+    );
     return interaction.respond(results.map(definitionChoice));
   },
 
@@ -124,6 +131,9 @@ module.exports = {
           "❌ That term is defined in more than one subject. Pick the exact one from the suggestions list.",
       });
     }
+
+    const blocked = await getContributionBlock(interaction, definition.subjectId);
+    if (blocked) return interaction.reply(blocked);
 
     const reason = (interaction.options.getString("reason") || "").trim();
 

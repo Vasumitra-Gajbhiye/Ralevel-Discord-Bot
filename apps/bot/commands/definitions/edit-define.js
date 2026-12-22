@@ -5,6 +5,10 @@ const {
   definitionChoice,
   buildEditModal,
 } = require("../../utils/definitions");
+const {
+  getContributionBlock,
+  getContributionScope,
+} = require("../../utils/definitionCards");
 
 module.exports = {
   // Mounted as /definition edit by definition.js
@@ -20,7 +24,10 @@ module.exports = {
     ),
 
   async autocomplete(interaction) {
-    const results = await searchDefinitions(interaction.options.getFocused());
+    const results = await searchDefinitions(
+      interaction.options.getFocused(),
+      await getContributionScope(interaction, "definition edit"),
+    );
     return interaction.respond(results.map(definitionChoice));
   },
 
@@ -44,6 +51,9 @@ module.exports = {
           "❌ That term is defined in more than one subject. Pick the exact one from the suggestions list.",
       });
     }
+
+    const blocked = await getContributionBlock(interaction, definition.subjectId);
+    if (blocked) return interaction.reply(blocked);
 
     return interaction.showModal(buildEditModal(definition));
   },

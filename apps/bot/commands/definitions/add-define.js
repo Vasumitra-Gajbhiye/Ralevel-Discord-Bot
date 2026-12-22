@@ -12,6 +12,10 @@ const {
   buildDefinitionEmbed,
 } = require("../../utils/definitions");
 const {
+  getContributionBlock,
+  getContributionScope,
+} = require("../../utils/definitionCards");
+const {
   createDefinition,
   logDefinitionChange,
   findPendingRequest,
@@ -76,11 +80,10 @@ module.exports = {
     }
     if (focused.name === "chapter" || focused.name === "topic") {
       return interaction.respond(
-        await fieldValueChoices(
-          focused.name,
-          focused.value,
-          interaction.options.getString("subject"),
-        ),
+        await fieldValueChoices(focused.name, focused.value, {
+          subjectId: interaction.options.getString("subject"),
+          ...(await getContributionScope(interaction, "definition add")),
+        }),
       );
     }
     return interaction.respond([]);
@@ -99,6 +102,8 @@ module.exports = {
     if (!subject) {
       return interaction.editReply("❌ Pick a subject from the suggestions list.");
     }
+    const blocked = await getContributionBlock(interaction, subject.id);
+    if (blocked) return interaction.editReply(blocked);
 
     const rawBoard = interaction.options.getString("board");
     const board = rawBoard ? getBoard(rawBoard, { enabledOnly: true }) : null;
