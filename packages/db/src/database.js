@@ -8,6 +8,7 @@ const ModDm = require("./models/modDm");
 const Definition = require("./models/definition");
 const DefinitionRequest = require("./models/definitionRequest");
 const ReportCase = require("./models/reportCase");
+const HelpQuestion = require("./models/helpQuestion");
 
 async function seedCounter(counterName, maxValue) {
   if (maxValue <= 0) return;
@@ -68,6 +69,8 @@ module.exports = async () => {
   await Definition.init();
   // One case per reported message relies on the unique guild/message index.
   await ReportCase.init();
+  // One question per confirmed preview relies on the unique previewId index.
+  await HelpQuestion.init();
 
   console.log("✅ MongoDB Connected");
 };

@@ -14,8 +14,13 @@ export type StudyConfig = {
   withdrawnResources: string[];
   /** Staff channel told about new and escalated reports, or "" for no messages */
   reportChannelId: string;
+  /** Channels where /helper uses the help queue */
+  helpChannelIds: string[];
+  /** Role keys that see every subject's questions and can close them */
+  helpStaffRoleKeys: string[];
 };
 export declare const STUDY_FEATURES: StudyFeature[];
+export declare const DEFAULT_HELP_STAFF_ROLE_KEYS: string[];
 export declare function buildDefaultStudy(): StudyConfig;
 export declare function isStudyFeatureEnabled(
   study: Partial<StudyConfig> | null | undefined,
