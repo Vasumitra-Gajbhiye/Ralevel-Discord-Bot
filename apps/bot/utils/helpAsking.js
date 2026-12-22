@@ -4,7 +4,6 @@
  * (systems/helpQueue.js).
  */
 const { HELP_MAX_OPEN, countOpenQuestions } = require("@ralevel/db");
-const { isSeriesOver, parseCambridgePaper } = require("@ralevel/shared/cambridgePapers");
 const { HELP_FEATURE, checkAsk } = require("./helpAccess");
 const {
   buildPreview,
@@ -16,16 +15,16 @@ const {
   readPreview,
 } = require("./helpMessages");
 const { postQuestion } = require("./helpPosting");
+const { findPossibleCodes, namesUnreleasedSeries } = require("./paperMentions");
 const { suggestForQuestion } = require("./resourceFinder");
 const { checkStudyAccess, findStudySubject, withTimeout } = require("./studyPolicy");
-const { plain } = require("./studyReference");
 
 const STORAGE_TIMEOUT_MS = 8000;
 
 /** Why nothing about this subject can be asked right now, or null. */
-async function getRestriction(subjectId, guild) {
+async function getRestriction(subjectId, guild, consequence = "Questions can't be posted for now.") {
   const decision = await checkStudyAccess({ feature: HELP_FEATURE, subject: subjectId, guild });
-  return decision.allowed ? null : buildRestrictedText(decision, "Questions can't be posted for now.");
+  return decision.allowed ? null : buildRestrictedText(decision, consequence);
 }
 
 /**
@@ -42,18 +41,22 @@ async function checkQuestion({ channelId, subjectId, member, guild }) {
 }
 
 /**
- * A paper reference can name another subject or a paper nobody may have yet, so
+ * What was typed can name another subject or a paper nobody may have yet, so
  * check it by itself: asking in a different channel mustn't get round a lock.
  */
-async function getReferenceProblem({ reference }, guild, now = new Date()) {
-  const text = plain(reference);
-  const { paper } = parseCambridgePaper(text);
-  if (paper?.series && paper.year && !isSeriesOver(paper.series, paper.year, now)) {
-    return "❌ That exam series isn't over, so its papers can't be discussed. Please don't ask for or share papers before they're released.";
+async function getTextProblem({ stuck, tried, reference }, guild) {
+  // The ";" keeps a number that starts one field from joining the end of another.
+  const prose = `${stuck}\n;\n${tried}`;
+  // The month can be in one field and the year in another.
+  const all = `${reference}\n;\n${prose}`;
+  if (namesUnreleasedSeries(reference) || namesUnreleasedSeries(all, { prose: true })) {
+    return "❌ That exam series isn't over, so its papers can't be discussed. Please don't ask for or share papers before they're released. If you only said when your exam is, leave that out.";
   }
-  for (const code of text.match(/\b\d{4}\b/g) ?? []) {
+  const codes = [...findPossibleCodes(reference), ...findPossibleCodes(prose, { prose: true })];
+  for (const code of new Set(codes)) {
     const other = findStudySubject(code);
-    const restriction = other && (await getRestriction(other.id, guild));
+    const restriction =
+      other && (await getRestriction(other.id, guild, `Your question mentions ${code}, so it can't be posted for now.`));
     if (restriction) return restriction;
   }
   return null;
@@ -87,10 +90,10 @@ async function previewQuestion({ interaction, channelId, subjectId, draft }) {
   if (!draft.stuck) return notice("❌ Your question was empty. Nothing was posted.");
 
   const { roleId, subject } = check;
-  const referenceProblem = await getReferenceProblem(draft, guild);
-  if (referenceProblem) {
+  const textProblem = await getTextProblem(draft, guild);
+  if (textProblem) {
     const target = { userId: user.id, channelId };
-    return buildRefusal({ problem: referenceProblem, subject, draft, target });
+    return buildRefusal({ problem: textProblem, subject, draft, target });
   }
   const suggestion = await suggestForQuestion({
     text: `${draft.stuck}\n${draft.tried}`,
@@ -125,7 +128,7 @@ async function confirmQuestion({ interaction, channelId, subjectId }) {
 
   // Last, so a lock or a lost role that came in meanwhile still counts.
   const check = await checkQuestion({ channelId, subjectId, member, guild });
-  const problem = check.problem ?? (await getReferenceProblem(draft, guild));
+  const problem = check.problem ?? (await getTextProblem(draft, guild));
   // Their text stays visible, so they can copy it.
   if (problem) return { ...notice(`${problem}\nNothing was posted.`), embeds: message.embeds };
 

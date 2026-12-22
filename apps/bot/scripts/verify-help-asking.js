@@ -23,6 +23,8 @@ const STUCK = "Why does my gradient have the wrong units?";
 const TRIED = "I divided the two readings";
 const REFERENCE = "9702/21 may june 2024 Q3";
 const OTHER = "200000000000000009";
+// The Maths form in the channel it shares with Further Maths
+const MATHS_FORM = { form: `hq:form:${SHARED}:maths` };
 
 const channel = (id) => world.guild.channels.cache.get(id);
 const helper = (props = {}) => interact("command", { commandName: "helper", ...props });
@@ -261,6 +263,79 @@ async function testReferences() {
   assert((await preview({ reference: REFERENCE })).button("Post question"), "the channel's own subject is fine");
 }
 
+/** Every field, not only the reference, at the preview, after an edit and when posting. */
+async function testLockedText() {
+  const inMaths = (values) => submit(MATHS_FORM, { stuck: STUCK, ...values });
+  const year = new Date().getUTCFullYear() + 1;
+  const yy = String(year).slice(2);
+  const fields = ["stuck", "tried", "reference"];
+  const isRefused = (card, reply) => card.content.includes(reply) && !card.button("Post question");
+
+  reset();
+  setExams([PHYSICS]);
+  const locked = [
+    "9702/22 today Q3, what did you get for the resistor?",
+    "9702", "(9702)", "９７０２/22", "physics9702", "9701,9702", "9702.",
+    "9702_s24_qp_22", "9702s24", "9702S24", "9702s24qp22", "9702_22", "9702-22", "9702qp22",
+    "9702 s24", "9702 m24", "9702 m/j 24", "9702 w 23", "9702 ms", "9702 MJ", "9702June2024",
+    "pastpapers.example/9702_s24_qp_22.pdf",
+  ];
+  for (const text of locked) {
+    for (const field of fields) {
+      const card = await inMaths({ [field]: text });
+      assert(isRefused(card, "**Physics** is restricted"), `a locked subject in ${field} is refused: ${text}`);
+      assert(card.content.includes("mentions 9702"), "and the student is told what to change");
+    }
+  }
+  for (const reference of ["9702.22", "9702 s"]) {
+    assert(isRefused(await inMaths({ reference }), "restricted"), `the reference is always read as a paper: ${reference}`);
+  }
+
+  const ordinary = [
+    "In 2024 it was 1998, and in 2030?", "I got 19702 and 97021", "x = 0.9702", "x = 9702.5", "9,702 people",
+    "£9702", "$ 9702 at 5%", "9702%", "9702 J", "9702J", "9702 m", "9702 m/s", "9702 m s^-1", "9702 kg of sand", "9702 N, up",
+    "9709/12 May/June 2024 Q4", "9709_s24_qp_12", "9709s24",
+    `By ${year} the population may reach 5000`, `The army may march in ${year}`, `In ${year} it may not`, "on june 28th", "it may be 2",
+  ];
+  for (const text of ordinary) {
+    for (const field of ["stuck", "tried"]) {
+      const card = await inMaths({ [field]: text });
+      assert(card.button("Post question"), `ordinary text in ${field} is fine: ${text}: ${card.content}`);
+    }
+  }
+  assert((await inMaths({ stuck: "It happens in june", tried: `${yy} is the answer` })).button("Post question"), "fields aren't read as one sentence");
+
+  setExams([]);
+  const unreleased = [
+    `leaked 9709/12 May/June ${year} Q4, how?`, `9709/12/M/J/${yy}`, `9709/12 june '${yy}`, `9709 ${year} may`, `may paper ${year}`,
+    `9709_s${yy}_qp_12`, `9709s${yy}`, `9709w${yy}qp12`, `9709/12MJ${yy}`, `9709/12 May/June 2024 and Oct/Nov ${year}`,
+  ];
+  for (const text of unreleased) {
+    for (const field of fields) {
+      const card = await inMaths({ [field]: text });
+      assert(isRefused(card, "isn't over"), `an unreleased series in ${field} is refused: ${text}`);
+    }
+  }
+
+  const split = await inMaths({ stuck: `Anyone got Q4 from ${year}?`, reference: "9709/12 May/June" });
+  assert(isRefused(split, "isn't over"), "also when the month and year are in different fields");
+
+  // The lock starts after the preview, and Edit is still there to take the code out.
+  for (const field of fields) {
+    reset();
+    const values = { stuck: STUCK, [field]: "9702_s24_qp_22" };
+    const card = await inMaths(values);
+    assert(card.button("Post question"), "an unlocked subject is fine");
+    setExams([PHYSICS]);
+    const atPost = await post(card);
+    assert(atPost.content.includes("**Physics** is restricted") && atPost.content.includes("Nothing was posted"), `posting checks ${field} again`);
+    assert(!threads().length && !saved().length && !pings().length, "and nobody is pinged");
+    const form = await press(card, "Edit");
+    assert(isRefused(await submit(form, values), "**Physics** is restricted"), `an edit is checked too: ${field}`);
+    assert((await submit(form, { stuck: STUCK })).button("Post question"), "and works once the code is gone");
+  }
+}
+
 async function testLimit() {
   reset();
   for (let i = 0; i < HELP_MAX_OPEN; i += 1) await post(await preview());
@@ -454,7 +529,7 @@ async function main() {
     testSettings();
     for (const test of [
       testFallback, testHappyPath, testText, testEdit, testSubjects, testSuggestion, testStillStuck,
-      testSetup, testLostAccess, testTimeout, testReferences, testLimit, testClicks, testForeignClicks,
+      testSetup, testLostAccess, testTimeout, testReferences, testLockedText, testLimit, testClicks, testForeignClicks,
       testFailures, testRecovery,
     ]) {
       await test();
@@ -466,7 +541,7 @@ async function main() {
     log(errors.slice(-3).join("\n"));
     throw err;
   }
-  assert(!errors.some((line) => line.includes(STUCK) || line.includes(TRIED)), "logs never hold the student's words");
+  assert(!errors.some((line) => line.includes(STUCK) || line.includes(TRIED) || /9702|9709/.test(line)), "logs never hold the student's words");
   log("verify-help-asking: all checks passed");
   process.exit(0);
 }
