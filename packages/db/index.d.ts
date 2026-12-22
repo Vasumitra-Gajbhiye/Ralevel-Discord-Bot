@@ -34,6 +34,7 @@ export declare const TaskDisplay: Model<any>;
 export declare const HelperRole: Model<any>;
 export declare const Definition: Model<any>;
 export declare const DefinitionRequest: Model<any>;
+export declare const ResourceStat: Model<any>;
 export declare const GuildConfig: Model<any>;
 export declare const DashboardAccess: Model<any>;
 export declare const ExamSession: Model<any>;

@@ -279,6 +279,8 @@ const GuildConfigSchema = new mongoose.Schema(
       scheduleConfirmedUntil: { type: String, default: "" },
       // "<card ID>:<revision>" of formula cards members may see
       approvedCards: { type: [String], default: [] },
+      // IDs of /resource links members must not be shown
+      withdrawnResources: { type: [String], default: [] },
     },
     qotd: {
       reminderTemplate: {

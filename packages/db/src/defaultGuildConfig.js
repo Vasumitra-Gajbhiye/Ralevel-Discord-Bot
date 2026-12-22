@@ -293,6 +293,7 @@ const DEFAULT_COMMAND_DISCORD_PERMISSIONS = {
   "my-xp": "",
   privacy: "",
   study: "",
+  resource: "",
   "Give Rep": "",
 };
 
@@ -400,6 +401,7 @@ const DEFAULT_COMMAND_PERMISSIONS = {
   "study table": [],
   "study element": [],
   "study formula": [],
+  resource: [],
   "Give Rep": [],
 };
 
@@ -496,6 +498,7 @@ const DEFAULT_COMMAND_EPHEMERAL = {
   "study table": true,
   "study element": true,
   "study formula": true,
+  resource: true,
   softban: false,
   "submit-cert-details": true,
   subreddit: false,
