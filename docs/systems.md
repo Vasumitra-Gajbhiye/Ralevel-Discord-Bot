@@ -50,6 +50,7 @@ All systems are initialized from `index.js`. There is no separate `events/` or `
 | Report notices | 20s | A staff channel is set; case changed in the last hour | `reportNotices.js` |
 | Help queue sweep | 60s | Always; does only what the database says is due | `utils/helpSweeps.js` |
 | Exam reminders | 30s | The feature is on; `nextAt <= now` | `utils/reminderDelivery.js` |
+| Reminders of members who left | 30s, 5 members at a time | From startup, then an hour after everyone was checked; also with the feature off | `utils/reminderLeavers.js` |
 | Sticky `lastMessageId` flush | Debounced 5s | After sticky repost | `sticky.js` |
 | Sticky shutdown flush | `SIGINT` / `SIGTERM` | Process exit | `sticky.js` |
 
@@ -1053,7 +1054,7 @@ Recheck timetables every month. After 45 days members see a warning on them. A s
 
 ## 25. Exam reminders
 
-**Files:** `systems/examReminders.js` (form, menus, buttons and the interval), `utils/reminderActions.js` (each step and its checks), `utils/reminderMessages.js` (what members see), `utils/reminderTimes.js` (dates and time zones), `utils/reminderDelivery.js` (sending), `packages/db/src/examReminders.js` (every change to a reminder), `packages/db/src/reminderConfig.js` (alerts and limits)
+**Files:** `systems/examReminders.js` (form, menus, buttons and the interval), `utils/reminderActions.js` (each step and its checks), `utils/reminderMessages.js` (what members see), `utils/reminderTimes.js` (dates and time zones), `utils/reminderDelivery.js` (sending), `utils/reminderLeavers.js` (members who left unseen), `packages/db/src/examReminders.js` (every change to a reminder), `packages/db/src/reminderConfig.js` (alerts and limits)
 
 **Purpose:** a member enters an exam time their centre gave them and gets a DM before it. The bot never suggests a date, fills one in or signs anyone up. It uses nothing from exam locks or the timetable finder.
 
@@ -1079,10 +1080,17 @@ Recheck timetables every month. After 45 days members see a warning on them. A s
 | DMs are closed | Not sent again, nothing public. The list says so. The next alert is still tried |
 | Discord refuses it | Not sent again. The error name and code are logged |
 | Too late, or the member lost access | Skipped. The list says so |
-| The member left | The reminder is deleted |
+| The member left | The reminder is deleted (see **Members who leave**) |
 | Cancelled, paused, corrected or deleted after step 3 | One DM that was already on its way can still arrive |
 
 discord.js repeats a request that timed out. Each DM carries a nonce, so Discord drops the copy.
+
+**Members who leave**
+
+- With the Server Members intent, all their reminders for this server are deleted as soon as Discord says they left. This uses Discord's own `GUILD_MEMBER_REMOVE` event, because discord.js only emits `guildMemberRemove` for members it has cached.
+- Leaves the bot didn't see (it was offline, lost its connection, runs without that intent, or the deletion failed) are found by asking Discord about everyone with a reminder: 5 members every 30 seconds, from startup, then again an hour after it reached the end. With 100 members that takes about 10 minutes.
+- This also runs with the feature turned off, because saved reminders stay then.
+- Only Discord's answers "unknown member" and "unknown user" delete anything. After any other error the reminders stay and the member is checked again in the next round.
 
 **Restricted subjects:** the DM still goes, without the subject's name, when the subject is restricted or the exam schedule isn't confirmed.
 
