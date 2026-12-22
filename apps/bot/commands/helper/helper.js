@@ -10,12 +10,18 @@ const {
 } = require("discord.js");
 
 const { getGuildConfig } = require("../../utils/guildConfigStore");
+const { getHomeChannelId, isHelpChannel } = require("../../utils/helpAccess");
+const { startQuestion } = require("../../utils/helpAsking");
 
 /** discord.js gives every collector failure the same code and names the reason in the text. */
 const isTimeout = (err) =>
   err?.code === "InteractionCollectorError" && err.message.endsWith("reason: time");
 
+const usesHelpQueue = (interaction) => isHelpChannel(getHomeChannelId(interaction.channel));
+
 module.exports = {
+  // Previews are private whatever the dashboard says, see systems/commands.js.
+  alwaysPrivate: usesHelpQueue,
   data: new SlashCommandBuilder()
     .setName("helper")
     .setDescription(
@@ -23,6 +29,11 @@ module.exports = {
     ),
 
   async execute(interaction) {
+    if (usesHelpQueue(interaction)) {
+      return startQuestion(interaction, getHomeChannelId(interaction.channel));
+    }
+
+    // Everywhere else: ping the helper role after a short wait.
     const channelId = interaction.channel.id;
 
     // Fetch helper role assigned to this channel

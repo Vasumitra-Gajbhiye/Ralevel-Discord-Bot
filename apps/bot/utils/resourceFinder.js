@@ -15,17 +15,20 @@ const { STUDY_COURSES } = require("@ralevel/shared/studySources");
 const { PAPER_COUNTS, describePaper } = require("./cambridgePapers");
 const { truncate } = require("./definitions");
 const { tryGetGuildConfig } = require("./guildConfigStore");
+const { findAskChannelId } = require("./helpAccess");
+const { buildAskButton } = require("./helpMessages");
 const {
   RESOURCE_COURSES,
   decodeRequest,
   encodeRequest,
+  findResourceInText,
   isEmptyRequest,
   parseResourceQuery,
   searchResources,
   suggestResources,
 } = require("./resourceSearch");
 const { countResource } = require("./resourceStats");
-const { isStudyFeatureEnabled } = require("./studyPolicy");
+const { canUseCommand, isStudyFeatureEnabled } = require("./studyPolicy");
 const {
   MAX_OPTIONS,
   REFERENCE_COLOR,
@@ -421,10 +424,47 @@ async function lookupResourceChoice({ value, userId, guild, now = new Date() }) 
 }
 
 /**
+ * One checked page that might answer a question before it is posted (/helper), as
+ * a Markdown link, or null. The words are only used for this lookup.
+ */
+async function suggestForQuestion({ text, courses, member, guild }) {
+  const course = courses.find((code) => STUDY_COURSES[code]);
+  if (!course || !isStudyFeatureEnabled(RESOURCE_FEATURE)) return null;
+  if (!canUseCommand(RESOURCE_SETTING_KEY, member)) return null;
+  const resource = findResourceInText(text, course, activeResources());
+  if (!resource || !(await checkCourses([course], guild)).get(course).allowed) return null;
+  return `[${getResourceTitle(resource)}](<${resource.url}>) (${describeKind(resource)})`;
+}
+
+/**
+ * How to get help from a person after Still stuck. The button opens an empty
+ * question form: nothing from the search is carried over.
+ */
+async function buildStuckHelp({ course, userId, member, guild }) {
+  const nothingShared =
+    "Nothing from this search has been posted or shared. Leave out names, candidate details and anything from an ongoing exam.";
+  const channelId = await findAskChannelId({ course, member, guild }).catch((err) => {
+    console.error("[resource] Couldn't look up the help queue:", err.message);
+    return null;
+  });
+  if (channelId) {
+    return {
+      text: `**Ask a helper:** you can check your question before it's posted in <#${channelId}>.\n${nothingShared}`,
+      buttons: [buildAskButton(userId, channelId)],
+    };
+  }
+  const helper = tryGetGuildConfig()?.commandDisplayNames?.helper || "helper";
+  return {
+    text: `**Ask a helper:** go to the ${STUDY_COURSES[course].name} channel, post your question and what you've tried, then run \`/${helper}\`.\n${nothingShared}`,
+    buttons: [],
+  };
+}
+
+/**
  * Helpful / Still stuck. Removes the feedback buttons so a card counts once.
  * @returns {Promise<object>} an edit for the card
  */
-async function answerFeedback({ kind, course, message, guild }) {
+async function answerFeedback({ kind, course, message, userId, member, guild }) {
   if (!isStudyFeatureEnabled(RESOURCE_FEATURE)) return buildDisabledMessage();
   if (!STUDY_COURSES[course]) return buildNoMatchMessage();
   const decision = (await checkCourses([course], guild)).get(course);
@@ -433,17 +473,16 @@ async function answerFeedback({ kind, course, message, guild }) {
 
   countResource(course, [kind]);
   const [openButton] = message.components[0].components;
-  const helper = tryGetGuildConfig()?.commandDisplayNames?.helper || "helper";
+  const { text, buttons } =
+    kind === "helpful"
+      ? { text: "Thanks, glad it helped!", buttons: [] }
+      : await buildStuckHelp({ course, userId, member, guild });
   return {
-    content:
-      kind === "helpful"
-        ? "Thanks, glad it helped!"
-        : [
-            `**Ask a helper:** go to the ${STUDY_COURSES[course].name} channel, post your question and what you've tried, then run \`/${helper}\`.`,
-            "Nothing from this search has been posted or shared. Leave out names, candidate details and anything from an ongoing exam.",
-          ].join("\n"),
+    content: text,
     embeds: message.embeds,
-    components: [new ActionRowBuilder().addComponents(ButtonBuilder.from(openButton))],
+    components: [
+      new ActionRowBuilder().addComponents(ButtonBuilder.from(openButton), ...buttons),
+    ],
   };
 }
 
@@ -458,5 +497,6 @@ module.exports = {
   resourceChoices,
   lookupResource,
   lookupResourceChoice,
+  suggestForQuestion,
   answerFeedback,
 };

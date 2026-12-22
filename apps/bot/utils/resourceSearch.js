@@ -366,6 +366,33 @@ function suggestResources(request, resources, now = new Date()) {
   return rankResources({ ...request, kind: null }, resources, now);
 }
 
+/* ================= FREE TEXT ================= */
+
+const singular = (word) => (word.length > 4 ? word.replace(/(?<=[^s])s$/, "") : word);
+const phraseKey = (value) => ` ${textKey(value).split(" ").map(singular).join(" ")} `;
+
+/**
+ * The page on a topic that is named in a member's own words, or null. The whole
+ * title or alias must be there, and the longest one wins: "terminal velocity"
+ * beats "velocity". Never falls back to a page that only covers the course.
+ */
+function findResourceInText(text, course, resources) {
+  const written = phraseKey(text);
+  let best = null;
+  for (const resource of resources) {
+    if (resource.course !== course || !resource.ref) continue;
+    for (const phrase of [resource.title, ...resource.aliases].map(phraseKey)) {
+      const isBetter =
+        !best ||
+        phrase.length > best.length ||
+        (phrase.length === best.length &&
+          KIND_ORDER.indexOf(resource.kind) < KIND_ORDER.indexOf(best.resource.kind));
+      if (written.includes(phrase) && isBetter) best = { resource, length: phrase.length };
+    }
+  }
+  return best?.resource ?? null;
+}
+
 /* ================= MENU VALUES ================= */
 
 const REQUEST_VALUE =
@@ -419,6 +446,7 @@ module.exports = {
   isEmptyRequest,
   searchResources,
   suggestResources,
+  findResourceInText,
   encodeRequest,
   decodeRequest,
 };

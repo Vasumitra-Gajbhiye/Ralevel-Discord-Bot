@@ -213,8 +213,13 @@ module.exports = (client) => {
     const originalReply = interaction.reply.bind(interaction);
 
     try {
-      // `alwaysPrivate` commands ignore the dashboard's visibility setting.
-      const ephemeral = command.alwaysPrivate === true || isCommandEphemeral(settingKey);
+      // `alwaysPrivate` commands ignore the dashboard's visibility setting. It can
+      // be a function when only some uses of a command are private (/helper).
+      const alwaysPrivate =
+        typeof command.alwaysPrivate === "function"
+          ? command.alwaysPrivate(interaction)
+          : command.alwaysPrivate === true;
+      const ephemeral = alwaysPrivate || isCommandEphemeral(settingKey);
 
       interaction.deferReply = (options = {}) =>
         originalDeferReply({ ...options, ephemeral });

@@ -20,6 +20,7 @@ const definitionsSystem = require("./systems/definitions");
 const studySystem = require("./systems/study");
 const reportSystem = require("./systems/reports");
 const { startReportNotices } = require("./systems/reportNotices");
+const { helpQueueSystem, startHelpQueueSweeper } = require("./systems/helpQueue");
 const ruleSyncSystem = require("./systems/ruleSync");
 const modmailSystem = require("./systems/modmail");
 const modDmSystem = require("./systems/modDm");
@@ -66,6 +67,7 @@ async function connect(intentConfig) {
   definitionsSystem(client);
   studySystem(client);
   reportSystem(client);
+  helpQueueSystem(client);
   ruleSyncSystem(client);
   const { handleModmailDm, handleModmailStaffReply } = modmailSystem(client);
   const { handleModDmUserMessage, handleModDmStaffReply } = modDmSystem(client);
@@ -90,6 +92,7 @@ async function connect(intentConfig) {
   pollSystem(client);
   examLockSystem(client);
   startReportNotices(client);
+  startHelpQueueSweeper(client);
 }
 
 async function connectWithFallback(intentConfig) {
