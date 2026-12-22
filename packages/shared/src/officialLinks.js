@@ -1,14 +1,14 @@
 /**
- * Exam board pages that /study results and /study exams link to. A checked-in snapshot: the bot
- * never fetches these pages, it only gives out the links.
+ * Exam board pages that /study results and /study exams link to. A checked-in
+ * snapshot: the bot never fetches these pages, it only gives out the links.
  *
  * Only add a link after opening it signed out and reading the page. Take the
  * series, syllabus and board from the page itself, never from its URL or an older
  * link. Each publisher has exactly one host, so a Pearson link can never carry a
  * Cambridge label. Admins can withdraw a link in Settings → Study tools without a
  * deploy: IDs share that list with resourceCatalogue.js, so they must stay unique
- * across both. "Results guide" and
- * "Timetable finder" in docs/systems.md have the update steps.
+ * across both. "Results guide" and "Timetable finder" in docs/systems.md have the
+ * update steps.
  */
 const { CAMBRIDGE_THRESHOLDS } = require("./cambridgeThresholds");
 const { isResourceStale } = require("./resourceCatalogue");

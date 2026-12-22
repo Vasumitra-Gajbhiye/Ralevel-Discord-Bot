@@ -1,7 +1,7 @@
 /**
- * What the /study cards and /resource share: search
- * text and course names, the restriction check for a course, how long ago a link
- * was checked and the plain-text and menu replies.
+ * What the /study cards and /resource share: search text and course names, the
+ * restriction check for a course, how long ago a link was checked and the
+ * plain-text and menu replies.
  */
 const {
   ActionRowBuilder,
