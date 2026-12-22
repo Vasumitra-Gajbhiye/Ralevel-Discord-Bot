@@ -15,6 +15,7 @@ Complete developer documentation for the r/alevel Discord bot.
 |----------|-------------|
 | [Community roadmap](community-roadmap.md) | Ranked product ideas for students, helpers and moderators |
 | [Community pilot](community-pilot.md) | Rollout, acceptance examples and success measures |
+| [Claude build plan](claude-build-plan.md) | Phased implementation prompts and release checks for the selected features |
 | [Setup](setup.md) | Local development setup and first run |
 | [Environment Variables](environment-variables.md) | All configuration variables |
 | [Architecture](architecture.md) | Project structure, startup flow, design decisions |
