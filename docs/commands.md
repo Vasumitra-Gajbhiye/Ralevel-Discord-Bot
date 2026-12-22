@@ -1,6 +1,6 @@
 # Commands
 
-All 99 slash commands in the r/alevel bot, plus one message context menu ([Give Rep](#give-rep-message-context-menu)). There are **no prefix/text commands**.
+All 99 slash commands in the r/alevel bot, plus two message context menus: [Give Rep](#give-rep-message-context-menu) and [Report privately](#report-privately-message-context-menu). There are **no prefix/text commands**.
 
 Commands are loaded at runtime from `commands/` and registered to Discord via `scripts/deploy-commands.js`.
 
@@ -669,6 +669,30 @@ Shows the definition with subject, board, chapter/topic and credits (author plus
 | **Discord permissions** | `ManageMessages` |
 | **Role access** | admin, dcHead, srMods, jrMods, trialMods |
 
+### Report privately (message context menu)
+
+| | |
+|---|---|
+| **File** | `commands/moderation/report-privately.js`, buttons and menu in `systems/reports.js` |
+| **How to use** | Right-click (or long-press) a message → **Apps → Report privately** |
+| **Description** | Reports the message to moderators. Every reply is private, whatever the dashboard's reply setting says |
+| **Discord permissions** | None |
+| **Role access** | Public |
+| **Dependencies** | `utils/privateReports.js`, `ReportCase` model |
+
+**Off by default.** Turn on **Private reporting** under **Settings → Study tools**.
+
+1. The member picks **Suspected leak**, **Scam**, **Harassment** or **Other**.
+2. They see what will be sent, then press **Send report** or **Cancel**. Nothing is saved before that.
+3. The receipt appears only after the report is saved. If saving fails, it says so and offers **Try again** and modmail.
+
+- The switch, role access, channel access, message and cooldown are checked again on **Send report**.
+- Members can't report their own messages.
+- One report per member per message, and one report a minute per member.
+- The message text is never stored, and the author isn't told. If a message is gone, or there isn't one to report, members are pointed to modmail.
+
+See [Private reports](systems.md#20-private-reports) for the staff side, retention and how to turn it off.
+
 ---
 
 ## Reputation
@@ -853,7 +877,7 @@ Give Rep never reads the message text, so the `/privacy message-content` opt-out
 | 🟡 **Can't confirm right now** | The bot can't rule out a restriction. Members should treat the subject as restricted |
 | 🟢 **No restriction recorded** | Every check passed. Still warns against sharing papers that other time zones may be sitting |
 
-- The reply shows the last check time, the matching rule (found by the title "Examination Assistance", otherwise a link to <https://ralevel.com/legal/discord-regulations>) and how to reach modmail. It never shows channel or paper names, exam times, or whether an exam or a moderator caused the restriction.
+- The reply shows the last check time, the matching rule (found by the title "Examination Assistance", otherwise a link to <https://ralevel.com/legal/discord-regulations>) and a **Report something** field with the way to modmail (and **Report privately**, when that is on). It never shows channel or paper names, exam times, or whether an exam or a moderator caused the restriction.
 - `/lock-status` is still the staff view of locked channels.
 
 See [Study restrictions](systems.md#17-study-restrictions) for how the result is decided.
@@ -1010,12 +1034,12 @@ Task commands are channel-scoped — they only work in `GRAPHIC_CHANNEL`, `DEV_C
 | **Role access** | Public |
 | **Dependencies** | `UserPrivacy` model, `utils/contentOptOut.js`, `utils/deleteUserData.js`; links to `https://ralevel.com/legal/ralevel-bot/privacy-policy` |
 
-- **`status`** — shows the opt-out setting and what the bot stores about the member: XP and message count (including pending XP in Redis), reputation, rep-grant records, poll votes and their privacy preferences.
+- **`status`** — shows the opt-out setting and what the bot stores about the member: XP and message count (including pending XP in Redis), reputation, rep-grant records, poll votes and their privacy preferences. It explains how private reports are stored in the same words for everyone, and never says whether this member has sent one, because `/privacy` replies can be made public in the dashboard.
 - **`message-content`** — `off` opts the member out: the bot stops reading the member's message text for reputation thank-you detection and sticky line counting (see [Systems](systems.md#4-reputation-system)). It does not apply to modmail / moderator DM relays (the member or staff is explicitly sending that message through the bot) or moderation tools such as `/purge` filters. XP counting never reads message text. `on` turns reading back on.
-- **`delete-my-data`** — Confirm / Cancel buttons scoped to the member, expiring after 60 seconds. On confirm, deletes the member's `User` document (XP, message count), `Reputation` document, `RepGrant` records they gave or received, `PollVote` documents (and legacy votes embedded on `Poll`), `XpFlushGrant` ledger rows and pending XP in Redis (`HDEL` from `xp:pending:<guildId>`, `xp:boosters:<guildId>` and any orphaned `xp:draining*` hashes). Removes rank and reputation tier roles when those features are on. Keeps the `UserPrivacy` preference. Does **not** delete moderation records, modmail tickets, confessions, certificates, XP bans or rep bans. Members are pointed to modmail for those.
+- **`delete-my-data`** — Confirm / Cancel buttons scoped to the member, expiring after 60 seconds. On confirm, deletes the member's `User` document (XP, message count), `Reputation` document, `RepGrant` records they gave or received, `PollVote` documents (and legacy votes embedded on `Poll`), `XpFlushGrant` ledger rows, their ID in every private report (`ReportCase`) and pending XP in Redis (`HDEL` from `xp:pending:<guildId>`, `xp:boosters:<guildId>` and any orphaned `xp:draining*` hashes). Removes rank and reputation tier roles when those features are on. Keeps the `UserPrivacy` preference. The report cases themselves stay, with the same count. Does **not** delete moderation records (including reports about the member's own messages), modmail tickets, confessions, certificates, XP bans or rep bans. Members are pointed to modmail for those.
   - Once per 24 hours per member (`UserPrivacy.dataDeletedAt`)
   - Takes the XP flush lock while deleting. If a flush is running, nothing is deleted and the member is asked to retry in a minute
-  - Logs one line to the console: user ID and counts of what was deleted, no content. It deliberately skips `logModAction`, which would write a `ModLog` entry into the member's moderation history
+  - Logs one line to the console: user ID and counts of what was deleted, no content. It doesn't mention reports, since that would show who had sent one. It deliberately skips `logModAction`, which would write a `ModLog` entry into the member's moderation history
 
 ---
 

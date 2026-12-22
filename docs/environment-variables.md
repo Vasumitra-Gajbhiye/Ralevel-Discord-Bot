@@ -159,9 +159,10 @@ Required for `apps/web` only. Create an application at [dashboard.clerk.com](htt
 | `NEXT_PUBLIC_CLERK_SIGN_UP_URL` | Sign-up page path | Yes (web) |
 | `NEXT_PUBLIC_CLERK_AFTER_SIGN_IN_URL` | Redirect after sign-in (e.g. `/`) | Recommended |
 | `NEXT_PUBLIC_CLERK_AFTER_SIGN_UP_URL` | Redirect after sign-up (e.g. `/`) | Recommended |
-| `DASHBOARD_ADMIN_EMAILS` | Comma-separated emails always allowed into the dashboard, on top of the Settings → Access list. For local dev against a fresh database. | No |
+| `DASHBOARD_ADMIN_EMAILS` | Comma-separated emails always allowed into the dashboard, on top of the Settings → Access list. They also always have [report access](systems.md#20-private-reports). For local dev against a fresh database. | No |
+| `DASHBOARD_URL` | The dashboard's address, e.g. `https://dashboard.example.com`. Read by the **bot** for the link in private report notices. Without it they say where to look instead. | No |
 
-Used in: `apps/web` middleware, API routes, and Clerk components. Allowlisted emails are managed via **Settings → Access** in the dashboard (stored in Clerk, not MongoDB).
+Used in: `apps/web` middleware, API routes, and Clerk components. Allowlisted emails are managed via **Settings → Access** in the dashboard (stored in MongoDB, and copied to Clerk where its plan allows).
 
 ---
 
