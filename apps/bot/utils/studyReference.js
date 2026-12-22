@@ -40,7 +40,7 @@ function buildBlockedMessage(decision) {
   if (decision.state === STUDY_STATES.disabled) return buildDisabledMessage();
   const icon = decision.state === STUDY_STATES.restricted ? "🔴" : "🟡";
   return buildNotice(
-    `${icon} ${decision.displayReason} Reference cards for it are hidden until then. Server rules: <${REGULATIONS_URL}>`,
+    `${icon} ${decision.displayReason} Its reference cards are hidden for now. Server rules: <${REGULATIONS_URL}>`,
   );
 }
 
