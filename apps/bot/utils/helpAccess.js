@@ -57,8 +57,14 @@ function getSetupProblem({ channel, roleId, subjects, guild }) {
   if (!channel.permissionsFor(role)?.has(PermissionFlagsBits.ViewChannel)) {
     return "its helper role can't see it";
   }
-  const missing = channel.permissionsFor(guild.members.me)?.missing(BOT_PERMISSIONS) ?? BOT_PERMISSIONS;
-  return missing.length ? `the bot is missing ${missing.join(", ")}` : null;
+  const own = channel.permissionsFor(guild.members.me);
+  const missing = own?.missing(BOT_PERMISSIONS) ?? BOT_PERMISSIONS;
+  if (missing.length) return `the bot is missing ${missing.join(", ")}`;
+  // Discord shows the mention but tells nobody.
+  if (!role.mentionable && !own.has(PermissionFlagsBits.MentionEveryone)) {
+    return "the bot can't ping its helper role (allow anyone to mention the role, or give the bot Mention Everyone)";
+  }
+  return null;
 }
 
 /**
@@ -80,7 +86,7 @@ async function checkAsk({ channelId, member, guild }) {
   const canPost = channel
     ?.permissionsFor(member)
     ?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessagesInThreads]);
-  if (!canPost) return { problem: "❌ You can't post in that channel." };
+  if (!canPost || member.isCommunicationDisabled?.()) return { problem: "❌ You can't post in that channel." };
 
   const roleId = await getHelperRoleId(channelId);
   const subjects = subjectsForChannel(channel);

@@ -11,7 +11,7 @@ const {
 
 const { getGuildConfig } = require("../../utils/guildConfigStore");
 const { getHelpChannelIds, getHomeChannelId, isHelpChannel } = require("../../utils/helpAccess");
-const { openQueue } = require("../../utils/helpActions");
+const { showQueue } = require("../../utils/helpActions");
 const { startQuestion } = require("../../utils/helpAsking");
 
 /** discord.js gives every collector failure the same code and names the reason in the text. */
@@ -35,7 +35,7 @@ module.exports = {
       // Helpers get the queue, which has a button to ask. Students get the form.
       if ((await getHelpChannelIds(member, guild)).length) {
         await interaction.deferReply({ ephemeral: true });
-        return interaction.editReply(await openQueue(interaction));
+        return interaction.editReply(await showQueue(interaction));
       }
       return startQuestion(interaction, getHomeChannelId(interaction.channel));
     }

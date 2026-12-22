@@ -138,7 +138,8 @@ function helpQueueSystem(client) {
     try {
       await handleInteraction(interaction);
     } catch (err) {
-      console.error("[help] Handling a click failed:", err);
+      // Not the whole error: Discord's include the request, with the student's words.
+      console.error("[help] Handling a click failed:", err?.stack ?? err);
       const failure = {
         ...notice("❌ Something went wrong. Please try again."),
         ephemeral: true,
@@ -161,8 +162,8 @@ function helpQueueSystem(client) {
  * message, so anything but one of the bot's own threads returns at once.
  */
 async function handleHelpReply(message) {
-  const { author, channel, client, createdAt, system } = message;
-  if (system || !channel.isThread?.() || channel.ownerId !== client.user.id) return;
+  const { author, channel, client, createdAt, system, webhookId } = message;
+  if (system || webhookId || !channel.isThread?.() || channel.ownerId !== client.user.id) return;
   try {
     const { ok, before, question } = await recordReply({
       threadId: channel.id,

@@ -9,6 +9,7 @@ const { HELP_FEATURE, checkAsk } = require("./helpAccess");
 const {
   buildPreview,
   buildQuestionForm,
+  buildRefusal,
   buildRestrictedText,
   buildSubjectPicker,
   notice,
@@ -80,11 +81,17 @@ async function startQuestion(interaction, channelId) {
 async function previewQuestion({ interaction, channelId, subjectId, draft }) {
   const { guild, member, user } = interaction;
   const check = await checkQuestion({ channelId, subjectId, member, guild });
-  const problem = check.problem ?? (await getReferenceProblem(draft, guild));
-  if (problem) return notice(problem);
+  if (check.problem) {
+    return buildRefusal({ problem: check.problem, subject: findStudySubject(subjectId), draft });
+  }
   if (!draft.stuck) return notice("❌ Your question was empty. Nothing was posted.");
 
   const { roleId, subject } = check;
+  const referenceProblem = await getReferenceProblem(draft, guild);
+  if (referenceProblem) {
+    const target = { userId: user.id, channelId };
+    return buildRefusal({ problem: referenceProblem, subject, draft, target });
+  }
   const suggestion = await suggestForQuestion({
     text: `${draft.stuck}\n${draft.tried}`,
     courses: subject.syllabusCodes ?? [],

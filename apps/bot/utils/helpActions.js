@@ -251,7 +251,7 @@ async function markSolved({ client, user, guild, channel, targetId }) {
   if (reply.author.id === user.id) {
     return "❌ Choose the reply that helped you, not your own message. If you worked it out yourself, press **Close** at the top of the thread.";
   }
-  if (reply.author.bot || reply.system) return "❌ Choose a reply from a person.";
+  if (reply.author.bot || reply.webhookId || reply.system) return "❌ Choose a reply from a person.";
 
   const result = await solveQuestion({
     threadId: channel.id,
@@ -274,7 +274,6 @@ async function markSolved({ client, user, guild, channel, targetId }) {
 module.exports = {
   runAction,
   closeForReason,
-  openQueue,
   showQueue,
   openQueueItem,
   markSolved,

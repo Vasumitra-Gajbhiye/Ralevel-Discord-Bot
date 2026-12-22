@@ -8,6 +8,7 @@ const {
   assert, discordError, world, client, configure, reset, setExams,
   interact, press, choose, submit,
 } = require("./helpers/fakeHelpServer");
+const { format } = require("node:util");
 const { DiscordjsError, DiscordjsErrorCodes, ChannelType } = require("discord.js");
 const {
   HELP_MAX_OPEN, HelpQuestion, STUDY_FEATURES, buildDefaultStudy, normalizeStudyConfig,
@@ -200,6 +201,9 @@ async function testSetup() {
   await refused(() => world.guild.roles.cache.delete(HELPERS), "a deleted helper role");
   await refused(() => (world.denied[`${PHYSICS}:${HELPERS}`] = ["ViewChannel"]), "a role that can't see the channel");
   await refused(() => (world.denied[`${PHYSICS}:${BOT}`] = ["ManageThreads"]), "a bot that can't lock threads");
+  await refused(() => (world.denied[`${PHYSICS}:${BOT}`] = ["MentionEveryone"]), "a ping that wouldn't arrive");
+  world.guild.roles.cache.get(HELPERS).mentionable = true;
+  assert((await helper()).form, "unless anyone may mention the role");
   await refused(() => (channel(PHYSICS).type = ChannelType.GuildForum), "a forum");
   await refused(() => configure({ channels: [PLAIN] }), "a channel no subject lists", PLAIN);
 }
@@ -236,11 +240,21 @@ async function testLostAccess() {
   assert((await helper()).content.startsWith("🔴"), "a restricted subject never opens the form");
 }
 
+async function testTimeout() {
+  reset();
+  const timedOut = { id: STUDENT, roles: { cache: new Map() }, isCommunicationDisabled: () => true };
+  timedOut.roles.cache.some = () => false;
+  assert((await helper({ member: timedOut })).content.includes("can't post"), "someone in a timeout can't post through the bot");
+}
+
 async function testReferences() {
   reset();
   const year = new Date().getUTCFullYear() + 1;
   const unreleased = await preview({ reference: `9702/21 may june ${year}` });
-  assert(unreleased.content.includes("isn't over") && !unreleased.controls.length, "papers still to be sat are refused");
+  assert(unreleased.content.includes("isn't over") && !unreleased.button("Post question"), "papers still to be sat are refused");
+  const fix = await press(unreleased, "Edit");
+  assert(fix.inputs[0].value === STUCK, "without losing the question");
+  assert((await submit(fix, { stuck: STUCK, reference: REFERENCE })).button("Post question"), "so it can be corrected");
   setExams([CHEMISTRY]);
   const elsewhere = await preview({ reference: "9701/42 nov 2023 Q1" });
   assert(elsewhere.content.includes("**Chemistry** is restricted"), "another channel can't be used to get round a lock");
@@ -313,6 +327,19 @@ async function testForeignClicks() {
     fail: { ...expired, reply: discordError(10062) },
   });
   assert(!threads().length && !saved().length && !pings().length, "an expired click never posts or pings");
+}
+
+/** Discord's errors carry the request that failed. */
+async function testLogs(errors) {
+  reset();
+  const form = await helper();
+  const refused = Object.assign(new Error("Invalid Form Body"), {
+    requestBody: { json: { data: { description: STUCK } } },
+  });
+  errors.length = 0;
+  await submit(form, { stuck: STUCK }, { fail: { editReply: refused } });
+  assert(errors.length === 1 && errors[0].includes("Invalid Form Body"), "a failed reply is logged");
+  assert(!errors[0].includes(STUCK), "without the student's words");
 }
 
 /* ================= FAILURES ================= */
@@ -412,8 +439,9 @@ async function testRecovery() {
 
 async function main() {
   const errors = [];
-  console.error = (...args) => errors.push(args.map(String).join(" "));
-  console.warn = (...args) => errors.push(args.map(String).join(" "));
+  // As a terminal would show it, errors in full
+  console.error = (...args) => errors.push(format(...args));
+  console.warn = console.error;
   const { log } = console;
   console.log = () => {};
   require("../systems/commands")(client);
@@ -423,11 +451,14 @@ async function main() {
     testSettings();
     for (const test of [
       testFallback, testHappyPath, testText, testEdit, testSubjects, testSuggestion, testStillStuck,
-      testSetup, testLostAccess, testReferences, testLimit, testClicks, testForeignClicks,
+      testSetup, testLostAccess, testTimeout, testReferences, testLimit, testClicks, testForeignClicks,
       testFailures, testRecovery,
     ]) {
       await test();
     }
+    const seen = errors.splice(0);
+    await testLogs(errors);
+    errors.push(...seen);
   } catch (err) {
     log(errors.slice(-3).join("\n"));
     throw err;

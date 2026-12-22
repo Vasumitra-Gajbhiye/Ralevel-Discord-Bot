@@ -76,7 +76,7 @@ async function catchUpReply(client, question, { since, isFrom }) {
   );
   const messages = [...(await thread.messages.fetch({ after, limit: 100 })).values()];
   const reply = messages
-    .filter((m) => !m.author.bot && !m.system && isFrom(m.author.id))
+    .filter((m) => !m.author.bot && !m.webhookId && !m.system && isFrom(m.author.id))
     .sort((a, b) => a.createdTimestamp - b.createdTimestamp)[0];
   if (!reply) return false;
   await recordReply({ threadId: thread.id, authorId: reply.author.id, at: reply.createdAt });

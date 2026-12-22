@@ -61,8 +61,8 @@ function card(no = 1) {
 }
 
 /** Someone writes in the thread, seen by the bot unless `missed`. */
-async function write(user, { no = 1, missed = false, at, bot = false, system = false } = {}) {
-  const message = addMessage(threadOf(no), { author: { id: user, bot }, system, content: "hidden text", at });
+async function write(user, { no = 1, missed = false, at, bot = false, ...fields } = {}) {
+  const message = addMessage(threadOf(no), { author: { id: user, bot }, ...fields, content: "hidden text", at });
   Object.defineProperty(message, "content", {
     enumerable: false,
     get: () => {
@@ -301,11 +301,12 @@ async function testSolve() {
   const own = await write(STUDENT);
   const robot = await write(BOT, { bot: true });
   const joined = await write(BEN, { system: true });
+  const hook = await write(BEN, { webhookId: "1" });
 
   assert((await solve(reply, { user: BEN })).content.includes("Only the student"), "only the student can choose");
   assert((await solve(reply, mod)).content.includes("Only the student"), "not even staff");
   assert((await solve(own)).content.includes("not your own message"), "not their own message");
-  for (const message of [robot, joined]) {
+  for (const message of [robot, joined, hook]) {
     assert((await solve(message)).content.includes("from a person"), "nor a bot's or a system message");
   }
   assert((await solve({ ...reply, id: "999999999999999999" })).content.includes("was deleted"), "nor a deleted one");

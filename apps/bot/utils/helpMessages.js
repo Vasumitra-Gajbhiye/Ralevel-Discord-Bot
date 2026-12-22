@@ -201,6 +201,20 @@ function buildPreview({ userId, channelId, roleId, subject, draft, suggestion })
   };
 }
 
+/** A question that can't be posted. The text stays, to copy or, with `target`, to edit. */
+function buildRefusal({ problem, subject, draft, target = null }) {
+  const controls = target && [
+    row(
+      button(`hq:edit:${target.userId}:${target.channelId}:${subject.id}`, "Edit"),
+      button(`hq:cancel:${target.userId}:${target.channelId}`, "Cancel"),
+    ),
+  ];
+  return {
+    ...notice(`${problem}\nNothing was posted.`, controls ?? []),
+    embeds: subject && draft.stuck ? [buildQuestionEmbed(subject, draft)] : [],
+  };
+}
+
 function buildRestrictedText(decision, consequence) {
   const icon = decision.state === STUDY_STATES.restricted ? "🔴" : "🟡";
   return `${icon} ${decision.displayReason} ${consequence} Server rules: <${REGULATIONS_URL}>`;
@@ -417,12 +431,11 @@ module.exports = {
   readPreview,
   buildThreadName,
   notice,
-  row,
-  button,
   buildAskButton,
   buildQuestionForm,
   buildSubjectPicker,
   buildPreview,
+  buildRefusal,
   buildRestrictedText,
   buildCard,
   buildCardUpdate,
