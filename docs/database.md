@@ -678,8 +678,9 @@ One question from `/helper` in a help queue channel. Holds none of what the stud
 | `firstReplyAt` | Date | First message from someone else |
 | `solvedReplyId` | String | The reply the student chose |
 | `closeReason` / `closedById` | String | `duplicate`, `spam`, `withdrawn` or `gone` (thread deleted), and who closed it |
-| `expiresAt` | Date | 30 days after it was solved or closed; `null` while open |
+| `expiresAt` | Date | 30 days after it was solved or closed; `null` while open or while `threadLocked` |
 | `threadLocked` | Boolean | The bot locked the thread for a restriction |
+| `expiresAfterLock` | Date | `expiresAt` of a finished question, put aside while `threadLocked` |
 | `unansweredCounted` / `solvedCounted` | Boolean | Already in the totals |
 | `revision` | Number | Goes up with each change; a save for an older one is refused |
 
@@ -687,7 +688,7 @@ One question from `/helper` in a help queue channel. Holds none of what the stud
 
 **Written by:** `packages/db/src/helpQuestions.js` only
 
-**Deleted by:** TTL 30 days after it was solved or closed; `/privacy delete-my-data`
+**Deleted by:** TTL 30 days after it was solved or closed; `/privacy delete-my-data`. Never while `threadLocked`: then it goes once the thread is unlocked
 
 ---
 
