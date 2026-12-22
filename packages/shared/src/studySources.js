@@ -11,6 +11,7 @@
 const STUDY_COURSES = {
   9701: { code: "9701", name: "Chemistry", board: "Cambridge International" },
   9702: { code: "9702", name: "Physics", board: "Cambridge International" },
+  9708: { code: "9708", name: "Economics", board: "Cambridge International" },
 };
 
 const CAMBRIDGE = "Cambridge International";
@@ -24,6 +25,10 @@ const PHYSICS_2025 =
   "https://www.cambridgeinternational.org/Images/664565-2025-2027-syllabus.pdf";
 const PHYSICS_2028 =
   "https://www.cambridgeinternational.org/Images/744626-2028-2030-syllabus.pdf";
+const ECONOMICS_2026 =
+  "https://www.cambridgeinternational.org/Images/697423-2026-2028-syllabus.pdf";
+const ECONOMICS_2029 =
+  "https://www.cambridgeinternational.org/Images/764392-2029-syllabus.pdf";
 
 function cambridgeSource(course, kind, title, years, edition, url) {
   return { title, publisher: CAMBRIDGE, course, kind, years, edition, url, verifiedOn: VERIFIED_ON };
@@ -44,6 +49,12 @@ const STUDY_SOURCES = {
   ),
   "cambridge-9702-2028": cambridgeSource(
     "9702", "syllabus", "9702 syllabus", "2028–2030", V1_2025, PHYSICS_2028,
+  ),
+  "cambridge-9708-2026": cambridgeSource(
+    "9708", "syllabus", "9708 syllabus", "2026–2028", "Version 2, December 2025", ECONOMICS_2026,
+  ),
+  "cambridge-9708-2029": cambridgeSource(
+    "9708", "syllabus", "9708 syllabus", "2029", V2_2026, ECONOMICS_2029,
   ),
   // Not separate booklets: these are sections of the syllabuses above.
   "cambridge-9701-2025-data": cambridgeSource(

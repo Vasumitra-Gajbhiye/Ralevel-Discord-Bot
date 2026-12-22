@@ -18,6 +18,7 @@ const {
 const { ELEMENTS, ELEMENT_SPELLINGS } = require("@ralevel/shared/elements");
 const {
   FORMULA_CARDS,
+  FORMULA_COURSES,
   getApprovedCards,
   getCardApprovalKey,
   getCardSources,
@@ -241,7 +242,7 @@ function testSourceData() {
     assert(/^\d{4}-\d{2}-\d{2}$/.test(s.verifiedOn), `${id} has a check date`);
     if (s.course) assert(STUDY_COURSES[s.course] && s.years && s.edition, `${id} names its course, years and edition`);
   }
-  for (const code of Object.keys(STUDY_COURSES)) {
+  for (const code of FORMULA_COURSES) {
     assert(getCourseDataSources(code).length === 2, `${code} has data pages for both syllabuses`);
   }
 }

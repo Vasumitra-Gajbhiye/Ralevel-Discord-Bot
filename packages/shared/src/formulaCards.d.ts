@@ -18,6 +18,7 @@ export type FormulaCard = {
   section: string;
 };
 export declare const FORMULA_CARDS: FormulaCard[];
+export declare const FORMULA_COURSES: string[];
 export declare function getCardSources(card: FormulaCard): StudySource[];
 export declare function getCardApprovalKey(card: FormulaCard): string;
 export declare function getApprovedCards(
