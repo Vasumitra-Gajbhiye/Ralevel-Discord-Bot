@@ -10,6 +10,7 @@ const {
   ReportCase,
   deleteHelpData,
   deleteAnswerData,
+  deleteReminderData,
 } = require("@ralevel/db");
 const { getRanks } = require("../systems/rankSystem");
 const { ensureTierRoleAndCheckAdded } = require("./repAwards");
@@ -117,7 +118,7 @@ async function removeEngagementRoles(guild, userId) {
  * Deletes the member's engagement data: XP/message count, reputation, rep
  * grants they gave or received, poll votes, pending XP and their ID in private
  * reports they sent (the case and its count stay), and help queue questions they
- * asked, with their ID on questions they helped with. Never touches moderation
+ * asked, with their ID on questions they helped with, and exam reminders they set. Never touches moderation
  * records, modmail, confessions, certificates or xp/rep bans. Keeps the
  * UserPrivacy preference.
  * Holds the XP flush lock so a running flush can't recreate the User doc.
@@ -153,6 +154,7 @@ async function deleteUserData({ guild, guildId, userId }) {
       ),
       deleteHelpData(userId),
       deleteAnswerData(userId),
+      deleteReminderData(userId),
     ]);
     await UserPrivacy.updateOne(
       { userId },

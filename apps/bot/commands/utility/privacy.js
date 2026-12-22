@@ -33,6 +33,9 @@ const HELP_NOTE = `Questions you asked with **/helper** or took as a helper: IDs
 
 const ANSWERS_NOTE = `Reviewed answers you suggested as a helper: the text and your ID, which reviewers aren't shown. Rejected and withdrawn ones are deleted after ${ANSWER_RETENTION_DAYS} days.`;
 
+const REMINDERS_NOTE =
+  "Exam reminders you turned on with **/study reminders**: your ID, exam time, time zone, subject, choices and how the last DM went. Deleted a day after the exam, or as soon as you cancel one or leave the server.";
+
 const NOT_DELETED =
   "Moderation records (warnings, notes, timeouts, bans, reports about your messages), modmail tickets, confessions, " +
   "certificates, XP bans and rep bans are **not** deleted. Contact staff through modmail about those.";
@@ -70,12 +73,13 @@ async function handleStatus(interaction) {
           "• Your privacy preferences",
           `• ${HELP_NOTE}`,
           `• ${ANSWERS_NOTE}`,
+          `• ${REMINDERS_NOTE}`,
           `• ${REPORTS_NOTE}`,
         ].join("\n"),
       },
       {
         name: "Deleting your data",
-        value: `\`/privacy delete-my-data\` removes your XP, message count, reputation (and rep records), poll votes, the records of your help questions, answers you suggested that were never approved, and your ID in approved answers and private reports. Threads and messages in Discord stay.\n${NOT_DELETED}`,
+        value: `\`/privacy delete-my-data\` removes your XP, message count, reputation (and rep records), poll votes, exam reminders, the records of your help questions, answers you suggested that were never approved, and your ID in approved answers and private reports. Threads and messages in Discord stay.\n${NOT_DELETED}`,
       },
       { name: "Privacy policy", value: PRIVACY_POLICY_URL },
     )
@@ -122,7 +126,7 @@ async function handleDeleteMyData(interaction) {
     content: [
       "⚠️ **Delete your data?** This can't be undone.",
       "",
-      "This permanently deletes your **XP and message count**, **reputation** (and records of rep you gave or received), **poll votes** and the records of your **help questions** (their threads stay, but leave the queue), and removes rank / reputation roles they earned you. It also deletes **answers you suggested** that were never approved, and removes your ID from approved ones and from any **private reports** you've sent; those stay.",
+      "This permanently deletes your **XP and message count**, **reputation** (and records of rep you gave or received), **poll votes**, **exam reminders** (none are sent after this) and the records of your **help questions** (their threads stay, but leave the queue), and removes rank / reputation roles they earned you. It also deletes **answers you suggested** that were never approved, and removes your ID from approved ones and from any **private reports** you've sent; those stay.",
       "Your message-content setting is kept.",
       "",
       NOT_DELETED,
@@ -172,7 +176,7 @@ async function handleDeleteMyData(interaction) {
 
   return interaction.editReply({
     content: [
-      "🗑️ Your data has been deleted: XP, message count, reputation, poll votes, help question records, any pending XP and your ID in private reports.",
+      "🗑️ Your data has been deleted: XP, message count, reputation, poll votes, exam reminders, help question records, any pending XP and your ID in private reports.",
       isContentOptedOut(userId)
         ? "Message-content processing is still **off** for you."
         : "Message-content processing is **on** (`/privacy message-content off` to opt out).",
@@ -209,7 +213,7 @@ module.exports = {
     .addSubcommand((sub) =>
       sub
         .setName("delete-my-data")
-        .setDescription("Delete your XP, message count, reputation and poll votes."),
+        .setDescription("Delete your XP, message count, reputation, poll votes and exam reminders."),
     ),
 
   async execute(interaction) {
