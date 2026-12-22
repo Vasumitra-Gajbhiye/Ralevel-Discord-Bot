@@ -172,7 +172,10 @@ function testConfigDefaults() {
 
 function testNormalize() {
   const now = new Date("2026-12-22T10:00:00.000Z");
-  const unbuilt = STUDY_FEATURES.find((f) => !f.available).id;
+  // Every feature is built now, so treat one as unbuilt for this check.
+  const feature = STUDY_FEATURES.find((f) => f.id === "reminders");
+  const unbuilt = feature.id;
+  feature.available = false;
   const ok = normalizeStudyConfig(
     { features: { status: true, [unbuilt]: true, unknown: true }, scheduleConfirmedUntil: " 2027-01-31 " },
     { now },
@@ -182,6 +185,8 @@ function testNormalize() {
   assert(!("unknown" in ok.study.features), "unknown features are dropped");
   assert(ok.study.scheduleConfirmedUntil === "2027-01-31", "date is trimmed");
   assert(!isStudyFeatureEnabled({ features: { [unbuilt]: true } }, unbuilt), "an unbuilt flag in the database stays off");
+  feature.available = true;
+  assert(isStudyFeatureEnabled({ features: { [unbuilt]: true } }, unbuilt), "the same flag works once it's built");
 
   assert(normalizeStudyConfig(null, { now }).ok, "empty input gives the defaults");
   assert(normalizeStudyConfig({ features: { status: "yes" } }, { now }).study.features.status === false, "only true turns a feature on");
@@ -256,8 +261,7 @@ async function testDisabled() {
   await expectState("physics", "disabled", "feature_disabled", {}, "flag off");
   assert(queries === 0, "a disabled feature doesn't query Mongo");
   configure();
-  const unbuilt = STUDY_FEATURES.find((f) => !f.available).id;
-  const other = await policy.checkStudyAccess({ feature: unbuilt, subject: "physics", guild: makeGuild(), now: DURING });
+  const other = await policy.checkStudyAccess({ feature: "reminders", subject: "physics", guild: makeGuild(), now: DURING });
   assert(other.state === "disabled", "another feature's switch doesn't enable it");
 }
 
