@@ -113,8 +113,9 @@ async function confirmQuestion({ interaction, channelId, subjectId }) {
       STORAGE_TIMEOUT_MS,
     );
     if (open >= HELP_MAX_OPEN) {
-      return notice(
-        `❌ You already have ${HELP_MAX_OPEN} open questions. Solve or close one first. Nothing was posted.`,
+      return retryNotice(
+        message,
+        `❌ You already have ${HELP_MAX_OPEN} open questions. Solve or close one, then post this one.`,
       );
     }
   } catch (err) {

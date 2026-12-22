@@ -265,8 +265,11 @@ async function testLimit() {
   reset();
   for (let i = 0; i < HELP_MAX_OPEN; i += 1) await post(await preview());
   const card = await preview();
-  assert((await post(card)).content.includes(`${HELP_MAX_OPEN} open questions`), "there is a limit on open questions");
+  const full = await post(card);
+  assert(full.content.includes(`${HELP_MAX_OPEN} open questions`), "there is a limit on open questions");
   assert(threads().length === HELP_MAX_OPEN, "and nothing more is posted");
+  saved()[0].status = "solved";
+  assert((await post(full)).content.includes("Posted"), "the same preview works once one is solved");
   assert((await post(await preview({}, { user: OTHER }), { user: OTHER })).content.includes("Posted"), "for each student");
 }
 
