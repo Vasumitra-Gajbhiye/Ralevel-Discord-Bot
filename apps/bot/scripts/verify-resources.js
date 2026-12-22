@@ -554,6 +554,13 @@ async function testUnsupported() {
   }
   const ocr = await find("h556 physics paper 1");
   assert(ocr.content.includes("won't guess") && !ocr.options && !ocr.embed, "OCR codes aren't Cambridge");
+
+  // A link picked from autocomplete before the board was changed
+  for (const board of ["aqa", "ocr", "edexcel-uk", "edexcel-international"]) {
+    const picked = await find("9702-lesson-2-1", { board });
+    assert(picked.content.includes("only have checked links for Cambridge") && !picked.embed, `${board} applies to picks`);
+  }
+  assert((await find("9702-lesson-2-1", { board: "cambridge" })).embed, "picks work with Cambridge");
   assert((await find("maths p1")).content.includes("Physics 9702"), "says what is covered");
   assert((await find("zzzz")).content.includes("couldn't match"), "a miss is honest");
   assert((await find("9702 waves", { board: "cambridge" })).embed, "Cambridge works");

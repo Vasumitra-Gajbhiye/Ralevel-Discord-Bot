@@ -1009,7 +1009,7 @@ See [Exam reminders](systems.md#25-exam-reminders).
 **Off by default.** Turn on **Resource finder** under **Settings → Study tools**. Covers Cambridge Chemistry 9701, Physics 9702 and Economics 9708.
 
 - **`query`** (required, autocomplete) — a course, topic, syllabus topic number or paper.
-- **`board`** (optional) — only Cambridge has links. Edexcel International and Edexcel UK are listed separately. The other boards get an honest "not covered" with a link to the website.
+- **`board`** (optional) — only Cambridge has links. Edexcel International and Edexcel UK are listed separately. The other boards get an honest "not covered" with a link to the website, also when a suggestion was picked first.
 - **`level`** (optional) — AS Level or A Level only (A2).
 
 | Example | Result |

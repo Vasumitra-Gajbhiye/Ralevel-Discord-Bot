@@ -400,7 +400,8 @@ async function lookupResource({ query, board = null, level = null, userId, guild
   if (!isStudyFeatureEnabled(RESOURCE_FEATURE)) return buildDisabledMessage();
   const context = { userId, guild, now };
 
-  const chosen = await lookupById(query, context);
+  // The board can be changed after a link was picked from autocomplete.
+  const chosen = isCoveredBoard(board) && (await lookupById(query, context));
   if (chosen) {
     const picked = [...RESOURCES, ...(await getPublishedAnswers(now))].find((r) => r.id === query);
     countResource(picked?.course ?? null, ["searches"]);
