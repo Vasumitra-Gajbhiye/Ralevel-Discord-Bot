@@ -48,7 +48,7 @@ New IDs are generated via `utils/getNextSequenceId.js`, `utils/getNextPollId.js`
 
 ---
 
-## Collections (37 models)
+## Collections (38 models)
 
 ### `users` — User
 
@@ -678,8 +678,9 @@ One question from `/helper` in a help queue channel. Holds none of what the stud
 | `firstReplyAt` | Date | First message from someone else |
 | `solvedReplyId` | String | The reply the student chose |
 | `closeReason` / `closedById` | String | `duplicate`, `spam`, `withdrawn` or `gone` (thread deleted), and who closed it |
-| `expiresAt` | Date | 30 days after it was solved or closed; `null` while open |
+| `expiresAt` | Date | 30 days after it was solved or closed; `null` while open or while `threadLocked` |
 | `threadLocked` | Boolean | The bot locked the thread for a restriction |
+| `expiresAfterLock` | Date | `expiresAt` of a finished question, put aside while `threadLocked` |
 | `unansweredCounted` / `solvedCounted` | Boolean | Already in the totals |
 | `revision` | Number | Goes up with each change; a save for an older one is refused |
 
@@ -687,7 +688,7 @@ One question from `/helper` in a help queue channel. Holds none of what the stud
 
 **Written by:** `packages/db/src/helpQuestions.js` only
 
-**Deleted by:** TTL 30 days after it was solved or closed; `/privacy delete-my-data`
+**Deleted by:** TTL 30 days after it was solved or closed; `/privacy delete-my-data`. Never while `threadLocked`: then it goes once the thread is unlocked
 
 ---
 
@@ -789,7 +790,7 @@ One exam a member entered with `/study reminders`. See [Exam reminders](systems.
 
 **Written by:** `packages/db/src/examReminders.js` only
 
-**Deleted by:** the member cancelling it, at once; TTL one day after the exam; leaving the server; `/privacy delete-my-data`
+**Deleted by:** the member cancelling it, at once; TTL one day after the exam; leaving the server (or the first check after it, if the bot didn't see them leave); `/privacy delete-my-data`
 
 ---
 
@@ -809,6 +810,22 @@ People who can use the dashboard, managed in **Settings → Access**.
 | `createdAt` / `updatedAt` | Date | Auto timestamps |
 
 **Indexes:** `{ email: 1 }` unique, `{ discordUserId: 1 }` unique for entries that have one. The second is built when the dashboard or bot next connects; older entries are not affected.
+
+---
+
+### `manuallocks` — ManualLock
+
+**Model:** `models/manualLock.js`
+
+One document per channel locked with `/lock`, so the end of an exam lock doesn't open it. Who locked it and why are in `modlogs`.
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `_id` | String | Channel ID |
+| `guildId` | String | Guild |
+| `createdAt` / `updatedAt` | Date | Auto timestamps |
+
+**Written by:** `/lock` and `/unlock` (`utils/manualLocks.js`). Read by `systems/examLockSystem.js`
 
 ---
 

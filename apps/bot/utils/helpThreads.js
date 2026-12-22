@@ -84,6 +84,16 @@ async function catchUpReply(client, question, { since, isFrom }) {
 }
 
 /**
+ * Lock or unlock. Discord only does it in a thread that isn't archived, so an old
+ * finished one is archived again afterwards. Active threads are limited per server.
+ */
+async function editLock(thread, { status }, locked, reason) {
+  const archiveAgain = thread.archived && status !== "open";
+  await thread.edit({ archived: false, locked, reason });
+  if (archiveAgain) await thread.edit({ archived: true, reason });
+}
+
+/**
  * Lock the thread while its subject is restricted. The record is marked first, so
  * a restart in between can't leave a thread locked that nobody unlocks.
  */
@@ -92,20 +102,26 @@ async function lockThread(client, question) {
   // Without our mark, a moderator locked it: that's theirs to undo.
   if (!thread || thread.locked) return;
   const { questionNo, threadLocked } = question;
-  if (!threadLocked) await setThreadLocked({ questionNo, locked: true });
+  let current = question;
+  if (!threadLocked) {
+    const result = await setThreadLocked({ questionNo, locked: true });
+    // Expired or deleted a moment ago. Nothing would remember to unlock it.
+    if (result.problem === "missing") return;
+    current = result.question;
+  }
   // Marked but open means the last try was cut off, or someone unlocked it too early.
-  await thread.edit({ archived: false, locked: true, reason: "Subject restricted" });
-  await refreshCard(client, questionNo);
+  await editLock(thread, current, true, "Subject restricted");
+  // The card of a finished question doesn't mention the lock.
+  if (current.status === "open") await refreshCard(client, questionNo);
 }
 
 async function unlockThread(client, question, now) {
   const { questionNo } = question;
   const thread = await fetchThread(client, question);
-  if (thread?.locked) {
-    await thread.edit({ archived: false, locked: false, reason: "Subject no longer restricted" });
-  }
-  await setThreadLocked({ questionNo, locked: false, now });
-  await refreshCard(client, questionNo);
+  if (thread?.locked) await editLock(thread, question, false, "Subject no longer restricted");
+  // Last, because the record may be deleted once this is saved.
+  const { question: current } = await setThreadLocked({ questionNo, locked: false, now });
+  if (current?.status === "open") await refreshCard(client, questionNo);
 }
 
 module.exports = {

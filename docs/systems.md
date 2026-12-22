@@ -50,6 +50,7 @@ All systems are initialized from `index.js`. There is no separate `events/` or `
 | Report notices | 20s | A staff channel is set; case changed in the last hour | `reportNotices.js` |
 | Help queue sweep | 60s | Always; does only what the database says is due | `utils/helpSweeps.js` |
 | Exam reminders | 30s | The feature is on; `nextAt <= now` | `utils/reminderDelivery.js` |
+| Reminders of members who left | 30s, 5 members at a time | From startup, then an hour after everyone was checked; also with the feature off | `utils/reminderLeavers.js` |
 | Sticky `lastMessageId` flush | Debounced 5s | After sticky repost | `sticky.js` |
 | Sticky shutdown flush | `SIGINT` / `SIGTERM` | Process exit | `sticky.js` |
 
@@ -624,6 +625,7 @@ Call it again for every autocomplete, button, modal and delayed action. Pass the
 - A paper has channel IDs but no subject, so it affects every subject mapped to one of its channels. Give subjects separate channels if they shouldn't restrict each other.
 - `ExamPaper` doesn't link sittings of the same paper in different zones. Each window is judged alone, so a session's start and end times must run from the first zone's start to the last zone's end.
 - The permanently read-only channels in `utils/permanentLocks.js` don't count as manual locks. Any other mapped channel where `@everyone` can't send always shows as restricted.
+- `/lock` and exam locks share one `@everyone` overwrite. [`ManualLock`](database.md#manuallocks--manuallock) records `/lock`, so the end of an exam keeps it until `/unlock`, and `/unlock` never opens a channel an active paper covers. Channels locked by hand in Discord, or with `/lock` before this record existed, have no record: an exam lock ending there opens them. Run `/lock` on them again.
 - Papers are cached for 10 seconds, so a dashboard change can take that long to show. Window start and end times are exact.
 
 **Dashboard: Settings → Study tools** (GuildConfig `study`)
@@ -639,7 +641,7 @@ Call it again for every autocomplete, button, modal and delayed action. Pass the
 
 **To disable:** turn off **Discussion status**. It stops within about 15 seconds. To hide `/study` from the command list too, restrict it in **Settings → Command visibility** and sync.
 
-**Verification:** `npm run verify:study-policy` and `npm run verify:study-status` (offline)
+**Verification:** `npm run verify:study-policy`, `npm run verify:study-status` and `npm run verify:manual-locks` (offline)
 
 ---
 
@@ -867,10 +869,12 @@ Staff are the roles under **Staff who see every subject** (admin, dcHead, hlpHea
 
 **Exam restrictions**
 
-- Exam locks don't reach threads, so the sweep locks the threads of **open questions** within about a minute of a subject becoming restricted, and unlocks them when it's confirmed unrestricted. This goes on when the queue is off.
+- Exam locks don't reach threads, so the sweep locks the threads of open, solved and closed questions once a subject becomes restricted, and unlocks them when it's confirmed unrestricted. This goes on when the queue is off.
+- Unlocking never reopens a question: a solved or closed one stays that way. If its thread was archived, it's archived again after each change.
+- Open questions go first, within about a minute. Finished ones follow newest first, up to 100 to lock, 100 to unlock and 100 to check in each sweep, so a full month of them can take several minutes. At most 5 threads are changed at the same time.
 - Threads stay locked while the status can't be confirmed, for example when **Schedule is complete up to** has passed. A moderator can unlock one by hand then. During a restriction the bot locks it again.
 - A thread a moderator locked first is left alone.
-- **Not covered:** threads of solved or closed questions, and every other thread in the channel.
+- **Not covered:** threads the bot has no record of. That's questions solved or closed more than 30 days ago, questions whose student deleted their data while the thread wasn't locked, and every other thread in the channel.
 
 **Totals** (dashboard **Operations → Helpers**)
 
@@ -880,8 +884,8 @@ Staff are the roles under **Staff who see every subject** (admin, dcHead, hlpHea
 
 **Retention and deletion**
 
-- A record is deleted by MongoDB 30 days after its question is solved or closed (`HELP_RETENTION_DAYS`). Open questions are kept. The thread stays in Discord, and its buttons then say the question isn't tracked.
-- `/privacy delete-my-data` deletes the records of questions the member asked, and takes their ID off questions they took or closed. If a thread is locked for an exam, its record is kept without the member until it's unlocked. Totals and Discord messages stay.
+- A record is deleted by MongoDB 30 days after its question is solved or closed (`HELP_RETENTION_DAYS`). If the bot has locked the thread by then, the record stays until it's unlocked, because nothing else says that the bot has to unlock it. Open questions are kept. The thread stays in Discord, and its buttons then say the question isn't tracked.
+- `/privacy delete-my-data` deletes the records of questions the member asked, and takes their ID off questions they took or closed. If the bot has locked a thread, the member's ID goes at once and the rest of its record when the thread is unlocked. Totals and Discord messages stay.
 
 **To enable:**
 
@@ -1022,13 +1026,15 @@ WJEC, Eduqas and CCEA are left out: no results page of theirs could be opened an
 
 **Purpose:** `/study exams` helps a student open the right official timetable. It shows no dates and works none out. The bot's own exam locks, the research CSV and Discord profiles are never used.
 
-**Links** (14, all opened signed out and read on 2026-12-22):
+**Links** (16, all opened signed out and read on 2026-12-22):
 
 | Board | Links |
 |---|---|
-| Cambridge International | June 2027 timetables for zones 1 to 6 and the UK (final, version 1, November 2026), the timetable page, the zone page and the Key Times page |
+| Cambridge International | June 2027 timetables for zones 1 to 6 and the UK (final, version 1, November 2026), the March 2027 timetable for zone 4 (final, version 1, July 2026), the timetable page, the March series page, the zone page and the Key Times page |
 | Pearson Edexcel | Timetable page, international start times |
 | AQA, OCR | Timetable page |
+
+March timetables are only on the [March series page](https://www.cambridgeinternational.org/exam-administration/march-series/), which links one for zone 4 and no others. In any other zone the reply says so and sends the student to their exams officer, without a link.
 
 The zone and Key Times searches on Cambridge's site said "currently unavailable" that day, so students are sent to their exams officer first.
 
@@ -1040,12 +1046,12 @@ The zone and Key Times searches on Cambridge's site said "currently unavailable"
 
 **To update it** (Cambridge publishes a provisional, then a final timetable for each series, and sometimes revises the final one)
 
-1. Open Cambridge's timetable page and each PDF signed out. Take the zone, series, status and version from the cover and the bottom of the pages
-2. In `officialLinks.js`, update or add the seven records. Use `status: "provisional"` until the cover says final, and `null` if it doesn't say
-3. Update `NOT_LISTED` in `timetableFinder.js`: finished or future series that weren't on the page, with the date you looked
+1. Open Cambridge's timetable page, its March series page and each PDF signed out. Take the zone, series, status and version from the cover and the bottom of the pages
+2. In `officialLinks.js`, update or add the record of each zone (seven for June and November). Use `status: "provisional"` until the cover says final, and `null` if it doesn't say
+3. The March file name has no year, so a later series may use the same link. Only change its `series` after reading the new cover
 4. Run `npm run check:resource-links` (needs internet) and `npm run verify:study-exams`
 
-Recheck timetables every month. After 45 days members see a warning on them. A series disappears by itself once it's over (June on 1 July, November on 1 December).
+Recheck timetables every month. After 45 days members see a warning on them. A series disappears by itself once it's over (March on 1 April, June on 1 July, November on 1 December).
 
 **Verification:** `npm run verify:study-exams` (offline)
 
@@ -1053,7 +1059,7 @@ Recheck timetables every month. After 45 days members see a warning on them. A s
 
 ## 25. Exam reminders
 
-**Files:** `systems/examReminders.js` (form, menus, buttons and the interval), `utils/reminderActions.js` (each step and its checks), `utils/reminderMessages.js` (what members see), `utils/reminderTimes.js` (dates and time zones), `utils/reminderDelivery.js` (sending), `packages/db/src/examReminders.js` (every change to a reminder), `packages/db/src/reminderConfig.js` (alerts and limits)
+**Files:** `systems/examReminders.js` (form, menus, buttons and the interval), `utils/reminderActions.js` (each step and its checks), `utils/reminderMessages.js` (what members see), `utils/reminderTimes.js` (dates and time zones), `utils/reminderDelivery.js` (sending), `utils/reminderLeavers.js` (members who left unseen), `packages/db/src/examReminders.js` (every change to a reminder), `packages/db/src/reminderConfig.js` (alerts and limits)
 
 **Purpose:** a member enters an exam time their centre gave them and gets a DM before it. The bot never suggests a date, fills one in or signs anyone up. It uses nothing from exam locks or the timetable finder.
 
@@ -1085,10 +1091,17 @@ Recheck timetables every month. After 45 days members see a warning on them. A s
 | DMs are closed | Not sent again, nothing public. The list says so. The next alert is still tried |
 | Discord refuses it | Not sent again. The error name and code are logged |
 | Too late, or the member lost access | Skipped. The list says so |
-| The member left | The reminder is deleted |
+| The member left | The reminder is deleted (see **Members who leave**) |
 | Cancelled, paused, corrected or deleted after step 3 | One DM that was already on its way can still arrive |
 
 discord.js repeats a request that timed out. Each DM carries a nonce, so Discord drops the copy.
+
+**Members who leave**
+
+- With the Server Members intent, all their reminders for this server are deleted as soon as Discord says they left. This uses Discord's own `GUILD_MEMBER_REMOVE` event, because discord.js only emits `guildMemberRemove` for members it has cached.
+- Leaves the bot didn't see (it was offline, lost its connection, runs without that intent, or the deletion failed) are found by asking Discord about everyone with a reminder: 5 members every 30 seconds, from startup, then again an hour after it reached the end. With 100 members that takes about 10 minutes.
+- This also runs with the feature turned off, because saved reminders stay then.
+- Only Discord's answers "unknown member" and "unknown user" delete anything. After any other error the reminders stay and the member is checked again in the next round.
 
 **Restricted subjects:** the DM still goes, without the subject's name, when the subject is restricted or the exam schedule isn't confirmed.
 

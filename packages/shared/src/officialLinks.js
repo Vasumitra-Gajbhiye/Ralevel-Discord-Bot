@@ -219,6 +219,27 @@ const CAMBRIDGE_TIMETABLES = [
 
 const TIMETABLES = [
   ...CAMBRIDGE_TIMETABLES,
+  // Only the March series page links this one, and it links no other zone. The file
+  // name has no year, so a later March may replace it: read the cover again before
+  // reusing this record for another series.
+  timetable({
+    id: "timetable-cambridge-m27-4",
+    publisher: "cambridge",
+    kind: "document",
+    series: "m27",
+    zone: "4",
+    status: "final",
+    version: "Version 1, July 2026",
+    title: "March 2027 timetable, zone 4",
+    path: "/Images/686092-cambridge-final-examination-timetable.pdf",
+  }),
+  timetable({
+    id: "timetable-cambridge-march",
+    publisher: "cambridge",
+    kind: "march-index",
+    title: "March series documents",
+    path: "/exam-administration/march-series/",
+  }),
   timetable({
     id: "timetable-cambridge",
     publisher: "cambridge",

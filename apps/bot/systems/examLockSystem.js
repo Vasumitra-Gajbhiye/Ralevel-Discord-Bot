@@ -1,6 +1,7 @@
 const { ExamPaper, ModLog } = require("@ralevel/db");
 const { EmbedBuilder } = require("discord.js");
 const { lockChannel, unlockChannel } = require("../utils/channelLock");
+const { hasManualLock, withChannelQueue } = require("../utils/manualLocks");
 const { getChannelId } = require("../utils/guildConfigStore");
 const generateId = require("../utils/generateId");
 
@@ -59,7 +60,8 @@ async function getNextExamEventAt() {
 }
 
 /**
- * True if another locked/scheduled paper still covers this channel at `now`.
+ * True if a locked/scheduled paper other than `excludingPaperId` (null to count
+ * them all) covers this channel at `now`.
  */
 async function channelStillCovered(channelId, excludingPaperId, now) {
   const covering = await ExamPaper.find({
@@ -175,7 +177,7 @@ async function applyLock(client, paper) {
     if (!channel) continue;
 
     try {
-      await lockChannel(channel);
+      await withChannelQueue(channelId, () => lockChannel(channel));
     } catch (err) {
       console.error(`[exam-lock] lock failed for ${channelId}:`, err.message);
       continue;
@@ -216,16 +218,22 @@ async function applyUnlock(client, paper, { forced = false } = {}) {
   const now = new Date();
 
   for (const channelId of paper.channelIds) {
-    const stillCovered = await channelStillCovered(channelId, paper._id, now);
     const channel = await fetchTextChannel(client, channelId);
-
-    if (!stillCovered && channel) {
+    // Why the channel stays locked, or null. If this can't be read, the paper stays
+    // locked and the next sweep tries again.
+    const keptBy = await withChannelQueue(channelId, async () => {
+      if (await channelStillCovered(channelId, paper._id, now)) return "overlapping paper";
+      if (await hasManualLock(channelId)) return "manual lock";
+      if (!channel) return null;
       try {
         await unlockChannel(channel);
       } catch (err) {
         console.error(`[exam-lock] unlock failed for ${channelId}:`, err.message);
       }
+      return null;
+    });
 
+    if (!keptBy && channel) {
       try {
         const embed = new EmbedBuilder()
           .setColor(0x57f287)
@@ -238,10 +246,8 @@ async function applyUnlock(client, paper, { forced = false } = {}) {
       } catch (err) {
         console.error(`[exam-lock] unlock notice failed for ${channelId}:`, err.message);
       }
-    } else if (stillCovered) {
-      console.log(
-        `[exam-lock] Skipping Discord unlock for ${channelId} — still covered by another paper`,
-      );
+    } else if (keptBy) {
+      console.log(`[exam-lock] Skipping Discord unlock for ${channelId} — ${keptBy}`);
     }
 
     if (channel) {
@@ -249,9 +255,7 @@ async function applyUnlock(client, paper, { forced = false } = {}) {
         action: forced ? "exam-force-unlock-channel" : "exam-unlock-channel",
         channel,
         paper,
-        reason: stillCovered
-          ? `${reason} (Discord unlock skipped — overlapping paper)`
-          : reason,
+        reason: keptBy ? `${reason} (Discord unlock skipped — ${keptBy})` : reason,
       });
     }
   }

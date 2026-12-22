@@ -15,6 +15,21 @@ const MAX_ALTERNATIVES = 2;
 const OTHER_SUBJECTS =
   /\b(?:maths?|mathematics|biology|bio|computer science|accounting|accounts|psychology|sociology|geography|english)\b/;
 
+// Course codes can be all that says a search isn't for Cambridge. A paper number
+// can follow: "WPH11/01", "9PH0-02" and "WPH1101" all count.
+const PEARSON_CODES = [
+  "[wxy][a-z]{2}\\d{2}(?:\\d{2})?", // International A Level: WPH11, or XPH11 and YPH11 for the award
+  "[wxy](?:ph|ch|ec)[\\s-]\\d{2}", // "WPH 11"
+  "[1689][a-z]{2}0\\d{0,2}", // UK A Level, AS and GCSE: 9PH0, 8PH0, 1PH0 and the older 6PH01
+  "4[a-z]{2}1", // International GCSE: 4PH1
+].join("|");
+const EDEXCEL = new RegExp(`\\b(?:edexcels?|pearsons?|ial|${PEARSON_CODES})\\b`);
+// H556 and H156 are A Level and AS, J249 is GCSE.
+const OCR_CODES = /\b[hj][0-6]\d{2}(?:0\d)?\b/;
+// Pearson's name for its course, unless the search also says it's Cambridge.
+const INTERNATIONAL_A_LEVEL = /\binternational\s+a(?:dvanced)?[\s-]*levels?\b/;
+const CAMBRIDGE = /\b(?:cambridge|caie|cie|9\d{3})\b/;
+
 const KIND_WORDS = [
   ["periodic-table", /\bperiodic\s*tables?\b/g],
   ["data", /\b(?:data|formulae?|formulas?)\s*(?:and\s*formulas?e?\s*)?(?:sheets?|booklets?|sections?|lists?)\b/g],
@@ -56,19 +71,25 @@ function strip(state, pattern) {
 
 /**
  * @param {string} query
- * @param {{ level?: "AS" | "A2" | null }} [options]
+ * @param {{ level?: "AS" | "A2" | null, board?: string | null }} [options]
  * @returns {object} request:
  *  - `unsupported`: "board", "subject" or null
+ *  - `edexcel`: it names Edexcel or one of its codes
  *  - `courses`: named courses, empty when none was named
  *  - `kind`, `level`, `ref` ("2.1"), `year`, `paper`, `words`
  */
-function parseResourceQuery(query, { level = null } = {}) {
+function parseResourceQuery(query, { level = null, board = null } = {}) {
   const state = { text: plain(query).replace(/[_–—]/g, (c) => (c === "_" ? " " : "-")) };
   const codes = state.text.match(/\b(?!(?:19|20)\d\d\b)\d{4}\b/g) ?? [];
   const courses = RESOURCE_COURSES.filter((code) => COURSE_WORDS[code].test(state.text));
 
+  const isCambridge = board === "cambridge" || CAMBRIDGE.test(state.text);
+  const edexcel =
+    EDEXCEL.test(state.text) || (!isCambridge && INTERNATIONAL_A_LEVEL.test(state.text));
+
   const request = {
     unsupported: null,
+    edexcel,
     courses,
     kind: null,
     level,
@@ -77,7 +98,9 @@ function parseResourceQuery(query, { level = null } = {}) {
     paper: null,
     words: "",
   };
-  if (OTHER_BOARDS.test(state.text)) return { ...request, unsupported: "board" };
+  if (edexcel || OTHER_BOARDS.test(state.text) || OCR_CODES.test(state.text)) {
+    return { ...request, unsupported: "board" };
+  }
   if (
     codes.some((code) => !RESOURCE_COURSES.includes(code)) ||
     (!courses.length && OTHER_SUBJECTS.test(state.text))
@@ -453,6 +476,7 @@ function decodeRequest(value) {
   const yearNumber = year ? Number(year) : null;
   return {
     unsupported: null,
+    edexcel: false,
     courses: [course],
     kind: kind || null,
     level: level || null,

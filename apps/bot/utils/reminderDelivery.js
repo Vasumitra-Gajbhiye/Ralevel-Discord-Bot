@@ -132,4 +132,4 @@ async function sendDueReminders(client, clock = () => new Date()) {
   }
 }
 
-module.exports = { logReminderError, sendDueReminders };
+module.exports = { fetchMember, logReminderError, sendDueReminders };
