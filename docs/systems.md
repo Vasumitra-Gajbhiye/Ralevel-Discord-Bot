@@ -869,10 +869,12 @@ Staff are the roles under **Staff who see every subject** (admin, dcHead, hlpHea
 
 **Exam restrictions**
 
-- Exam locks don't reach threads, so the sweep locks the threads of **open questions** within about a minute of a subject becoming restricted, and unlocks them when it's confirmed unrestricted. This goes on when the queue is off.
+- Exam locks don't reach threads, so the sweep locks the threads of open, solved and closed questions once a subject becomes restricted, and unlocks them when it's confirmed unrestricted. This goes on when the queue is off.
+- Unlocking never reopens a question: a solved or closed one stays that way. If its thread was archived, it's archived again after each change.
+- Open questions go first, within about a minute. Finished ones follow newest first, up to 100 to lock, 100 to unlock and 100 to check in each sweep, so a full month of them can take several minutes. At most 5 threads are changed at the same time.
 - Threads stay locked while the status can't be confirmed, for example when **Schedule is complete up to** has passed. A moderator can unlock one by hand then. During a restriction the bot locks it again.
 - A thread a moderator locked first is left alone.
-- **Not covered:** threads of solved or closed questions, and every other thread in the channel.
+- **Not covered:** threads the bot has no record of. That's questions solved or closed more than 30 days ago, questions whose student deleted their data while the thread wasn't locked, and every other thread in the channel.
 
 **Totals** (dashboard **Operations → Helpers**)
 
@@ -882,8 +884,8 @@ Staff are the roles under **Staff who see every subject** (admin, dcHead, hlpHea
 
 **Retention and deletion**
 
-- A record is deleted by MongoDB 30 days after its question is solved or closed (`HELP_RETENTION_DAYS`). Open questions are kept. The thread stays in Discord, and its buttons then say the question isn't tracked.
-- `/privacy delete-my-data` deletes the records of questions the member asked, and takes their ID off questions they took or closed. If a thread is locked for an exam, its record is kept without the member until it's unlocked. Totals and Discord messages stay.
+- A record is deleted by MongoDB 30 days after its question is solved or closed (`HELP_RETENTION_DAYS`). If the bot has locked the thread by then, the record stays until it's unlocked, because nothing else says that the bot has to unlock it. Open questions are kept. The thread stays in Discord, and its buttons then say the question isn't tracked.
+- `/privacy delete-my-data` deletes the records of questions the member asked, and takes their ID off questions they took or closed. If the bot has locked a thread, the member's ID goes at once and the rest of its record when the thread is unlocked. Totals and Discord messages stay.
 
 **To enable:**
 
