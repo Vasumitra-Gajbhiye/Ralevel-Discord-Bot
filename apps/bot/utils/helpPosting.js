@@ -12,6 +12,7 @@ const {
 } = require("@ralevel/db");
 const { tryGetGuildConfig } = require("./guildConfigStore");
 const { buildCard, buildThreadName, threadPrefix } = require("./helpMessages");
+const { countTopicGap, getQuestionTopicId } = require("./topicGaps");
 
 // Long past any posting that is still running.
 const STUCK_AFTER_MS = 5 * 60 * 1000;
@@ -92,6 +93,8 @@ async function postQuestion({ client, previewId, askerId, channel, roleId, subje
     });
     card = await thread.send(buildCard({ question, roleId, subject, draft }));
     await markPosted({ questionNo: question.questionNo, threadId: thread.id, cardId: card.id });
+    const topicId = getQuestionTopicId(`${draft.stuck}\n${draft.tried}`, subject.syllabusCodes ?? []);
+    countTopicGap(topicId, "questions");
     return { status: "posted", threadId: thread.id };
   } catch (err) {
     console.error(`[help] Posting question ${question.questionNo} failed:`, err.message);

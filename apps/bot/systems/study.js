@@ -76,10 +76,12 @@ const feedbackButton = (prefix, kind) => ({
     const { message } = interaction;
     if (ratedCards.has(message.id)) return null;
     ratedCards.add(message.id);
-    const [, course] = interaction.customId.slice(prefix.length).split(":");
+    const [, course, topicId, answerNos] = interaction.customId.slice(prefix.length).split(":");
     return answerFeedback({
       kind,
       course,
+      topicId,
+      answerNos,
       message,
       userId: interaction.user.id,
       member: interaction.member,

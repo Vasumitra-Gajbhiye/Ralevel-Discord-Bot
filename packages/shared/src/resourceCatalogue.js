@@ -36,6 +36,8 @@ const RESOURCE_KINDS = {
   practice: "Practice",
   flashcards: "Flashcards",
   glossary: "Glossary",
+  // Community answers, which come from the database (see answerRecord)
+  answer: "Reviewed answer",
   "question-paper": "Question paper",
   "mark-scheme": "Mark scheme",
   archive: "Browse archive",
@@ -417,6 +419,12 @@ const PAPERS = Object.entries(JUNE_2024).flatMap(([course, rows]) =>
   ),
 );
 
+/**
+ * A published community answer. `topicRef` is its topic number: it isn't `ref`,
+ * because an answer explains one thing and never covers the whole topic.
+ */
+const answerRecord = (fields) => resource({ kind: "answer", ...fields });
+
 const RESOURCES = [
   ...COURSE_PAGES,
   ...PHYSICS_LESSONS,
@@ -477,6 +485,7 @@ module.exports = {
   PAPER_SERIES,
   STALE_AFTER_DAYS,
   paperRecord,
+  answerRecord,
   isAllowedResourceUrl,
   isUsableResource,
   getActiveResources,

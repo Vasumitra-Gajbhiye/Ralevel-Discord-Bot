@@ -3,6 +3,7 @@ export type ResourceKind =
   | "practice"
   | "flashcards"
   | "glossary"
+  | "answer"
   | "question-paper"
   | "mark-scheme"
   | "archive"
@@ -24,6 +25,8 @@ export type Resource = {
   level: "AS" | "A2" | null;
   /** Cambridge topic number: "2" for a topic, "2.1" for a lesson */
   ref: string | null;
+  /** Topic number of a community answer, which covers only part of the topic */
+  topicRef?: string;
   aliases: string[];
   /** Exam years it was checked against, e.g. "2025–2027" */
   years: string | null;
@@ -45,6 +48,9 @@ export declare const PAPER_SERIES: Record<ResourcePaper["series"], string>;
 export declare const STALE_AFTER_DAYS: number;
 export declare function paperRecord(
   fields: Pick<Resource, "course" | "url"> & ResourcePaper & Partial<Resource>,
+): Resource;
+export declare function answerRecord(
+  fields: Pick<Resource, "id" | "course" | "title" | "url" | "verifiedOn"> & Partial<Resource>,
 ): Resource;
 export declare function isAllowedResourceUrl(value: unknown): boolean;
 export declare function isUsableResource(entry: unknown): entry is Resource;
