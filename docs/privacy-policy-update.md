@@ -3,7 +3,7 @@
 Draft wording for the [live bot privacy policy](https://ralevel.com/legal/ralevel-bot/privacy-policy), last updated November 2, 2026. It covers private reports, help questions, suggested answers, exam reminders, activity records and glossary definitions.
 
 - **This is a draft.** No lawyer or subject expert has reviewed or approved it, and nothing on the website has changed.
-- It was checked against the live page and the code on December 22, 2026. Production settings and data weren't checked. It describes the bot with the 90-day limit on activity records and the removal of names from glossary definitions, so publish it after that change is live.
+- It was checked against the live page and the code on December 22, 2026. Production settings and data weren't checked. It describes the bot with the removal of names from glossary definitions, so publish it after that change is live.
 - `/privacy status` and `/privacy delete-my-data` say the same as this draft.
 - `npm run verify:privacy-policy` in `apps/bot` checks the retention periods in the draft wording against the code. If it fails after a change, this draft and the published policy both need updating.
 
@@ -70,7 +70,7 @@ In help question threads, the Bot also checks who wrote a message and when, to s
 - **Help questions:** the record is kept while the question is open, then deleted 30 days after the question is solved or closed. If the Bot has locked the thread because of an exam, the record is kept until the thread is unlocked. It is then deleted on its original date, or soon after the unlock if that date has passed. The thread stays in Discord.
 - **Suggested answers:** kept while they are being reviewed, approved or published, then deleted 90 days after they are rejected or withdrawn. If staff send a withdrawn answer for review again, it is kept again.
 - **Exam reminders:** deleted as soon as you cancel them, otherwise 1 day after the start time you entered. Messages the Bot has already sent you stay in Discord.
-- **Activity records:** deleted 90 days after they are saved.
+- **Activity records:** kept with no end date, until you use /privacy delete-my-data or ask us to delete them.
 - **Glossary definitions:** the definition is kept until staff remove it, and suggestions are kept as a record of the review. Your user ID and name stay on them until you use /privacy delete-my-data.
 - **Monthly totals:** we count help questions and resource searches by month and by subject or topic. These totals contain no user IDs, questions or search text, and have no end date.
 

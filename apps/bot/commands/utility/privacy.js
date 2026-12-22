@@ -5,12 +5,7 @@ const {
   ButtonBuilder,
   ButtonStyle,
 } = require("discord.js");
-const {
-  ANSWER_RETENTION_DAYS,
-  HELP_RETENTION_DAYS,
-  REPORT_RETENTION_DAYS,
-  XP_GRANT_RETENTION_DAYS,
-} = require("@ralevel/db");
+const { ANSWER_RETENTION_DAYS, HELP_RETENTION_DAYS, REPORT_RETENTION_DAYS } = require("@ralevel/db");
 const {
   isContentOptedOut,
   setContentOptOut,
@@ -75,7 +70,7 @@ async function handleStatus(interaction) {
         name: "What the bot stores about you",
         value: [
           `• XP: **${data.xp}** (messages counted: **${data.messages}**)`,
-          `• How many messages you sent between XP updates, about every 90 seconds (kept ${XP_GRANT_RETENTION_DAYS} days)`,
+          "• How many messages you sent between XP updates, about every 90 seconds (kept until you delete your data)",
           `• Reputation: **${data.rep}**`,
           "• Which messages you gave or received rep for (kept 30 days)",
           `• Poll votes: **${data.pollVotes}**`,

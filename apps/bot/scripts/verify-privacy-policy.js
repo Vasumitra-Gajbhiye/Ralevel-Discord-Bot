@@ -46,7 +46,6 @@ const STATEMENTS = {
   help: /deleted (\d+) days after the question is solved or closed/g,
   answers: /deleted (\d+) days after they are rejected or withdrawn/g,
   reminders: /otherwise (\d+) days? after the start time you entered/g,
-  activity: /deleted (\d+) days after they are saved/g,
 };
 const UNIT = "(?:second|minute|hour|day|week|month|year)s?";
 const ANY_PERIOD = new RegExp(`\\d+[\\s-]${UNIT}\\b`, "i");
@@ -82,15 +81,12 @@ function readPeriods(draft) {
 
 /* ================= THE CODE ================= */
 
-/** MongoDB deletes a record `days` after this date. */
-function checkExpiryIndex(model, field, days) {
+/** MongoDB has to delete at `expiresAt` itself, with no time added. */
+function checkExpiryIndex(model) {
   const index = model.schema
     .indexes()
-    .find(([keys, options]) => Object.keys(keys).join() === field && "expireAfterSeconds" in options);
-  assert(
-    index?.[1].expireAfterSeconds * 1000 === days * DAY,
-    `${model.modelName} is deleted ${days} days after ${field}`,
-  );
+    .find(([keys, options]) => Object.keys(keys).join() === "expiresAt" && "expireAfterSeconds" in options);
+  assert(index?.[1].expireAfterSeconds === 0, `${model.modelName} is deleted at expiresAt`);
 }
 
 async function checkReports(days) {
@@ -179,11 +175,15 @@ function checkManualLocks() {
 }
 
 async function main() {
-  const periods = readPeriods(readPolicy());
+  const draft = readPolicy();
+  const periods = readPeriods(draft);
   assert(PENDING_KEY_TTL_SEC * 1000 === periods.xp * DAY, "pending XP counters expire when the policy says");
-  // `expiresAt` is the date itself, with no time added.
-  for (const model of [ReportCase, HelpQuestion, CommunityAnswer, ExamReminder]) checkExpiryIndex(model, "expiresAt", 0);
-  checkExpiryIndex(XpFlushGrant, "createdAt", periods.activity);
+  for (const model of [ReportCase, HelpQuestion, CommunityAnswer, ExamReminder]) checkExpiryIndex(model);
+  const hasNoLimit = XpFlushGrant.schema.indexes().every(([, options]) => !("expireAfterSeconds" in options));
+  assert(
+    hasNoLimit && draft.includes("**Activity records:** kept with no end date"),
+    "activity records are kept with no end date, and the policy says so",
+  );
   await checkReports(periods.reports);
   await checkHelpQuestions(periods.help);
   await checkAnswers(periods.answers);

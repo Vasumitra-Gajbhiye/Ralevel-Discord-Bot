@@ -625,7 +625,7 @@ async function testRepliesMatchTheCode() {
   const { fields } = replies[0].embeds[0].toJSON();
   for (const { name, value } of fields) assert(value.length <= 1024, `"${name}" is ${value.length} characters long`);
   const status = fields.map((f) => f.value).join("\n");
-  assert(status.includes(`(kept ${realDb.XP_GRANT_RETENTION_DAYS} days)`), "status says how long activity records are kept");
+  assert(status.includes("(kept until you delete your data)"), "status says that activity records have no end date");
   assert(status.includes("Glossary definitions you wrote"), "status covers glossary definitions");
   assert(status.includes("once an exam lock on its thread ends"), "status says that locked help questions are kept longer");
   assert(!status.includes("or leave the server"), "status doesn't promise that reminders always go at once");
