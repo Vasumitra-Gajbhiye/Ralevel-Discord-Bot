@@ -57,8 +57,9 @@ const STUDY_FEATURES = [
   {
     id: "answers",
     label: "Community answers",
-    description: "Reviewed answers reused across the community.",
-    available: false,
+    description:
+      "Helpers suggest answers in the help queue, and /resource shows the ones that were reviewed and published on ralevel.com. Staff review them in Operations → Community answers, which keeps working when this is off. Needs the help queue and the resource finder.",
+    available: true,
   },
   {
     id: "results",
