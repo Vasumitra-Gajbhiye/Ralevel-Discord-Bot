@@ -7,7 +7,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const {
-  CommunityAnswer, Counter, ExamReminder, HelpQuestion, HelpStat, ManualLock, ReportCase,
+  CommunityAnswer, Counter, ExamReminder, HelpQuestion, HelpStat, ManualLock, ReportCase, XpFlushGrant,
   applyAnswerAction, applyReportAction, closeQuestion, createReminder, fileReport,
   markPosted, reserveQuestion, setThreadLocked,
 } = require("@ralevel/db");
@@ -46,6 +46,7 @@ const STATEMENTS = {
   help: /deleted (\d+) days after the question is solved or closed/g,
   answers: /deleted (\d+) days after they are rejected or withdrawn/g,
   reminders: /otherwise (\d+) days? after the start time you entered/g,
+  activity: /deleted (\d+) days after they are saved/g,
 };
 const UNIT = "(?:second|minute|hour|day|week|month|year)s?";
 const ANY_PERIOD = new RegExp(`\\d+[\\s-]${UNIT}\\b`, "i");
@@ -81,12 +82,15 @@ function readPeriods(draft) {
 
 /* ================= THE CODE ================= */
 
-/** MongoDB has to delete at `expiresAt` itself, with no time added. */
-function checkExpiryIndex(model) {
+/** MongoDB deletes a record `days` after this date. */
+function checkExpiryIndex(model, field, days) {
   const index = model.schema
     .indexes()
-    .find(([keys, options]) => Object.keys(keys).join() === "expiresAt" && "expireAfterSeconds" in options);
-  assert(index?.[1].expireAfterSeconds === 0, `${model.modelName} is deleted at expiresAt`);
+    .find(([keys, options]) => Object.keys(keys).join() === field && "expireAfterSeconds" in options);
+  assert(
+    index?.[1].expireAfterSeconds * 1000 === days * DAY,
+    `${model.modelName} is deleted ${days} days after ${field}`,
+  );
 }
 
 async function checkReports(days) {
@@ -177,7 +181,9 @@ function checkManualLocks() {
 async function main() {
   const periods = readPeriods(readPolicy());
   assert(PENDING_KEY_TTL_SEC * 1000 === periods.xp * DAY, "pending XP counters expire when the policy says");
-  for (const model of [ReportCase, HelpQuestion, CommunityAnswer, ExamReminder]) checkExpiryIndex(model);
+  // `expiresAt` is the date itself, with no time added.
+  for (const model of [ReportCase, HelpQuestion, CommunityAnswer, ExamReminder]) checkExpiryIndex(model, "expiresAt", 0);
+  checkExpiryIndex(XpFlushGrant, "createdAt", periods.activity);
   await checkReports(periods.reports);
   await checkHelpQuestions(periods.help);
   await checkAnswers(periods.answers);
