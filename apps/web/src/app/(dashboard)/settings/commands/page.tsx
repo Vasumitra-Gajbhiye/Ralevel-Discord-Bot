@@ -36,6 +36,7 @@ type CatalogSubcommand = {
   name: string;
   description: string;
   defaultEphemeral: boolean;
+  alwaysPrivate: boolean;
 };
 
 /** Keys for commandPermissions / commandEphemeral rows. */
@@ -495,7 +496,7 @@ export default function CommandsPage() {
                   const perSubcommand = command.subcommands.length > 0;
 
                   const subcommandRows = command.subcommands.map((sub) => {
-                    const subEphemeral = ephemeral[sub.key] ?? false;
+                    const subEphemeral = sub.alwaysPrivate || (ephemeral[sub.key] ?? false);
                     return (
                       <tr key={sub.key}>
                         <td style={{ paddingLeft: "1.5rem" }}>
@@ -513,17 +514,21 @@ export default function CommandsPage() {
                                 type="button"
                                 className="btn btn-icon"
                                 aria-label={
-                                  subEphemeral
-                                    ? "Visible only to user (click to show to everyone)"
-                                    : "Visible to everyone (click to show only to user)"
+                                  sub.alwaysPrivate
+                                    ? "Always visible only to user"
+                                    : subEphemeral
+                                      ? "Visible only to user (click to show to everyone)"
+                                      : "Visible to everyone (click to show only to user)"
                                 }
                                 title={
-                                  subEphemeral
-                                    ? "Visible only to user"
-                                    : "Visible to everyone"
+                                  sub.alwaysPrivate
+                                    ? "Always visible only to user"
+                                    : subEphemeral
+                                      ? "Visible only to user"
+                                      : "Visible to everyone"
                                 }
                                 onClick={() => toggleCommandEphemeral(sub.key)}
-                                disabled={saving || modalSaving}
+                                disabled={saving || modalSaving || sub.alwaysPrivate}
                               >
                                 {subEphemeral ? (
                                   <EyeClosedIcon />

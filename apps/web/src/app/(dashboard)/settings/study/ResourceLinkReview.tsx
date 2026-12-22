@@ -4,6 +4,7 @@ import {
   LINK_FEATURES,
   OFFICIAL_LINKS,
   PUBLISHERS,
+  TIMETABLE_STALE_DAYS,
   isOfficialLinkStale,
 } from "@ralevel/shared/officialLinks";
 import {
@@ -68,8 +69,9 @@ export function ResourceLinkReview({ withdrawn, onChange }: Props) {
       </div>
       {stale > 0 ? (
         <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--warn-text)" }}>
-          ⚠ {stale} link{stale === 1 ? " hasn’t" : "s haven’t"} been checked for over{" "}
-          {STALE_AFTER_DAYS} days. Members see a warning on them.
+          ⚠ {stale} link{stale === 1 ? " is" : "s are"} due a check: timetables after{" "}
+          {TIMETABLE_STALE_DAYS} days, everything else after {STALE_AFTER_DAYS}. Members see a
+          warning on them.
         </p>
       ) : null}
       {GROUPS.map(({ name, links }) => {

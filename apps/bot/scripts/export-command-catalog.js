@@ -60,6 +60,9 @@ function exportCommandCatalog() {
 
       // The dashboard shows these as private and can't change it.
       if (command.alwaysPrivate === true) entry.alwaysPrivate = true;
+      if (command.alwaysPrivateSubcommands?.length) {
+        entry.alwaysPrivateSubcommands = command.alwaysPrivateSubcommands;
+      }
 
       commands.push(entry);
     }

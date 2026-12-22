@@ -95,6 +95,8 @@ export async function GET() {
               name: subName,
               description: option?.description ?? "",
               defaultEphemeral: DEFAULT_COMMAND_EPHEMERAL[key] ?? false,
+              alwaysPrivate:
+                catalogCommand?.alwaysPrivateSubcommands?.includes(subName) === true,
             };
           }),
         };
