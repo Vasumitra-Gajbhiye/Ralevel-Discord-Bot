@@ -225,7 +225,10 @@ export default function ReportsPage() {
                 {items.map((item) => (
                   <tr key={item.id}>
                     <td>{formatCategories(item)}</td>
-                    <td title={new Date(item.createdAt).toLocaleString()}>
+                    <td
+                      title={new Date(item.createdAt).toLocaleString()}
+                      style={{ whiteSpace: "nowrap" }}
+                    >
                       {formatAge(item.createdAt)}
                     </td>
                     <td>{item.reportCount}</td>
@@ -247,6 +250,7 @@ export default function ReportsPage() {
                         href={item.messageUrl}
                         target="_blank"
                         rel="noreferrer"
+                        style={{ color: "var(--accent)" }}
                         title="The link won't open if the message was deleted"
                       >
                         Open in Discord
