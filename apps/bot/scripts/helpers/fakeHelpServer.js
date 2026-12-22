@@ -54,6 +54,7 @@ function configure({
   ephemeral = {},
   subjects,
   staff = ["mods"],
+  confirmedUntil = new Date(Date.now() + 24 * HOUR).toISOString().slice(0, 10),
 } = {}) {
   const subject = (id, label, syllabusCodes, ...ids) => ({
     id,
@@ -83,7 +84,7 @@ function configure({
     study: {
       features: { helpQueue: enabled, resources, answers, ...features },
       withdrawnResources: withdrawn,
-      scheduleConfirmedUntil: new Date(Date.now() + 24 * HOUR).toISOString().slice(0, 10),
+      scheduleConfirmedUntil: confirmedUntil,
       helpChannelIds: channels,
       helpStaffRoleKeys: staff,
     },

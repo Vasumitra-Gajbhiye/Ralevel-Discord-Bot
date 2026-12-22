@@ -78,8 +78,9 @@ const STUDY_FEATURES = [
   {
     id: "reminders",
     label: "Exam reminders",
-    description: "Opt-in personal reminders for self-entered exams.",
-    available: false,
+    description:
+      "/study reminders: private DMs before an exam, at times members enter themselves. Turning it off stops every waiting DM.",
+    available: true,
   },
 ];
 
