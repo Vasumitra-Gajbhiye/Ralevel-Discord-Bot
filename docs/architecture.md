@@ -130,7 +130,7 @@ client = new Client({ intents: intentConfig.intents, partials: [Partials.Channel
 | `Guilds` | Server events, slash commands |
 | `GuildMessages` | Message tracking, sticky, reputation |
 | `DirectMessages` | Modmail and mod-DM relays |
-| `GuildMembers` (privileged, optional) | Welcome system (member-join events) |
+| `GuildMembers` (privileged, optional) | Welcome system (member-join events), deleting exam reminders when a member leaves |
 | `MessageContent` (privileged, optional) | Thank-you detection, `/purge` content filters, staff thread relays |
 
 In `auto` mode, startup tries both privileged intents first and rebuilds the client with progressively different combinations if the gateway rejects them with 4014. Systems check `hasMessageContent(client)` / `hasGuildMembers(client)` and degrade when a privileged intent is off.
@@ -214,6 +214,7 @@ There is no central interaction router (unlike messages).
 | `ready` (once) | `systems/sticky.js` | Load sticky cache from MongoDB |
 | `ready` (once) | `systems/qotd.js` | Start QOTD interval timer |
 | `guildMemberAdd` | `systems/welcome.js` | Send welcome canvas + embed |
+| `GUILD_MEMBER_REMOVE` (gateway event, on `client.ws`) | `systems/examReminders.js` | Delete the member's exam reminders, cached or not |
 | `SIGINT` / `SIGTERM` | `systems/sticky.js` | Flush pending sticky writes |
 
 ---
@@ -287,6 +288,7 @@ No cron library. All scheduling uses `setInterval` / `setTimeout` with IST timez
 | Report notices | 20s | Staff channel set; new, reopened or escalated case | `reportNotices.js` |
 | Help queue sweep | 60s | Unfinished postings, lapsed claims, 24-hour check, exam locks | `utils/helpSweeps.js` |
 | Exam reminders | 30s | Feature is on; `nextAt <= now` | `utils/reminderDelivery.js` |
+| Reminders of members who left | 30s, 5 members at a time | From startup, then hourly | `utils/reminderLeavers.js` |
 | Sticky flush | Debounced 5s | After sticky repost | `sticky.js` |
 
 ---

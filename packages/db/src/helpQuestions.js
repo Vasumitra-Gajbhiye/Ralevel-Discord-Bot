@@ -28,6 +28,7 @@ const HELP_CLOSE_REASONS = {
   // The thread was deleted
   gone: "Thread deleted",
 };
+const FINISHED = ["solved", "closed"];
 const isInvalid = ({ status, closeReason }) =>
   status === "closed" && ["duplicate", "spam"].includes(closeReason);
 
@@ -148,6 +149,9 @@ const isClaimed = ({ assigneeId, claimExpiresAt }, now) =>
 const claimUntil = (now) => new Date(now.getTime() + HELP_CLAIM_MS);
 const keepUntil = (now) => new Date(now.getTime() + HELP_RETENTION_DAYS * 24 * HOUR_MS);
 const NO_CLAIM = { assigneeId: "", claimExpiresAt: null, needsDetail: false };
+/** When the record goes. Never while the thread is locked, or nobody would unlock it. */
+const expiry = (at, isLocked) =>
+  isLocked ? { expiresAt: null, expiresAfterLock: at } : { expiresAt: at, expiresAfterLock: null };
 
 /* ----- helpers ----- */
 
@@ -234,7 +238,7 @@ async function solveQuestion({ threadId, askerId, replyId, repliedAt, now = new 
         solvedReplyId: replyId,
         solvedCounted: true,
         firstReplyAt: q.firstReplyAt ?? repliedAt,
-        expiresAt: keepUntil(now),
+        ...expiry(keepUntil(now), q.threadLocked),
       },
     };
   });
@@ -253,7 +257,13 @@ async function closeQuestion({ questionNo, actorId, isStaff = false, reason, now
     if (reason !== "withdrawn" && !isStaff) return { problem: "notAllowed" };
     if (q.status !== "open") return { problem: "notOpen" };
     return {
-      set: { ...NO_CLAIM, status: "closed", closeReason: reason, closedById: actorId, expiresAt: keepUntil(now) },
+      set: {
+        ...NO_CLAIM,
+        status: "closed",
+        closeReason: reason,
+        closedById: actorId,
+        ...expiry(keepUntil(now), q.threadLocked),
+      },
     };
   });
   if (result.ok && isInvalid(result.question)) await countHelp(result.question, { invalid: 1 });
@@ -273,7 +283,7 @@ async function reopenQuestion({ questionNo, actorId, isStaff = false, now = new 
         solvedReplyId: "",
         closeReason: "",
         closedById: "",
-        expiresAt: null,
+        ...expiry(null, q.threadLocked),
         waitingSince: now,
       },
     };
@@ -282,7 +292,10 @@ async function reopenQuestion({ questionNo, actorId, isStaff = false, now = new 
   return result;
 }
 
-/** The thread or its channel was deleted, so nobody can answer anymore. */
+/**
+ * The thread or its channel was deleted, so nobody can answer anymore. A question
+ * that was finished before stays as it was, but can't be reopened.
+ */
 async function closeDeleted(filter, now = new Date()) {
   await HelpQuestion.updateMany(
     { ...filter, status: "open" },
@@ -291,6 +304,13 @@ async function closeDeleted(filter, now = new Date()) {
       $inc: { revision: 1 },
     },
   );
+  await HelpQuestion.updateMany(
+    { ...filter, status: { $in: FINISHED }, closeReason: { $ne: "gone" } },
+    { $set: { closeReason: "gone" }, $inc: { revision: 1 } },
+  );
+  // Nothing left to unlock, so these may expire again.
+  const locked = await HelpQuestion.find({ ...filter, threadLocked: true }).lean();
+  for (const { questionNo } of locked) await setThreadLocked({ questionNo, locked: false, now });
 }
 
 /* ================= THE QUEUE ================= */
@@ -339,8 +359,8 @@ async function listSolvedQuestions({ guildId, channelIds, subjectIds, page = 1, 
   };
   const [items, total] = await Promise.all([
     HelpQuestion.find(filter)
-      // Set when it was solved, always the same time ahead
-      .sort({ expiresAt: -1, questionNo: -1 })
+      // Set when it was solved, always the same time ahead. Paused ones go last.
+      .sort({ expiresAt: -1, expiresAfterLock: -1, questionNo: -1 })
       .skip((page - 1) * pageSize)
       .limit(pageSize)
       .lean(),
@@ -388,23 +408,68 @@ async function countUnanswered({ questionNo }) {
   return result;
 }
 
-/** Questions whose thread has to follow exam restrictions. */
-function listThreadsToLock({ guildId }) {
-  return HelpQuestion.find({ guildId, $or: [{ status: "open" }, { threadLocked: true }] }).lean();
+/** Subjects with a question whose thread may have to follow exam restrictions. */
+function listHelpSubjects({ guildId }) {
+  return HelpQuestion.distinct("subjectId", { guildId, status: { $in: ["open", ...FINISHED] } });
 }
 
+/** Open questions whose thread has to follow exam restrictions. */
+function listOpenThreads({ guildId }) {
+  return HelpQuestion.find({ guildId, status: "open" }).lean();
+}
+
+/**
+ * Finished questions of these subjects by whether the bot locked their thread,
+ * newest first. There can be a month of them, so they come in batches: pass the
+ * last number of one as `before` to get the next.
+ */
+function listFinishedThreads({ guildId, subjectIds, threadLocked, before = Infinity, limit }) {
+  return HelpQuestion.find({
+    guildId,
+    status: { $in: FINISHED },
+    subjectId: { $in: subjectIds },
+    threadLocked,
+    // One that was deleted while being locked still has to be released.
+    ...(!threadLocked && { closeReason: { $ne: "gone" } }),
+    ...(before !== Infinity && { questionNo: { $lt: before } }),
+  })
+    .sort({ questionNo: -1 })
+    .limit(limit)
+    .lean();
+}
+
+/** Marking a thread as locked also stops its record from expiring until it's unlocked. */
 async function setThreadLocked({ questionNo, locked, now = new Date() }) {
   const result = await change({ questionNo }, (q) => {
-    if (q.threadLocked === locked) return { problem: "nothing" };
+    if (q.threadLocked === locked && !(locked && q.expiresAt)) return { problem: "nothing" };
+    if (locked) return { set: { threadLocked: true, ...expiry(q.expiresAt, true) } };
     // They couldn't reply while it was locked, so the time starts again.
-    const restart = !locked && q.claimExpiresAt;
-    return { set: { threadLocked: locked, ...(restart && { claimExpiresAt: claimUntil(now) }) } };
+    const restart = q.claimExpiresAt && { claimExpiresAt: claimUntil(now) };
+    // Without a student it was only kept to unlock the thread. Deleted below, or
+    // by MongoDB if that fails.
+    const finishedUntil = q.askerId ? (q.expiresAfterLock ?? q.expiresAt ?? keepUntil(now)) : now;
+    return {
+      set: {
+        threadLocked: false,
+        ...expiry(q.status === "open" ? null : finishedUntil, false),
+        ...restart,
+      },
+    };
   });
-  // Kept only to unlock the thread after the student deleted their data.
   if (result.ok && !locked && !result.question.askerId) {
-    await HelpQuestion.deleteOne({ questionNo, askerId: "" });
+    await HelpQuestion.deleteOne({ questionNo, askerId: "", threadLocked: false });
   }
   return result;
+}
+
+/** Records marked as locked before `expiresAfterLock` existed could still expire. */
+async function holdLockedRecords({ guildId }) {
+  const expiring = await HelpQuestion.find({
+    guildId,
+    threadLocked: true,
+    expiresAt: { $ne: null },
+  }).lean();
+  for (const { questionNo } of expiring) await setThreadLocked({ questionNo, locked: true });
 }
 
 /* ================= PRIVACY ================= */
@@ -413,16 +478,27 @@ async function setThreadLocked({ questionNo, locked, now = new Date() }) {
  * /privacy delete-my-data: the member's own questions, and their ID on questions
  * they were helping with or closed. Threads and messages in Discord stay.
  */
-async function deleteHelpData(userId, now = new Date()) {
-  await HelpQuestion.deleteMany({ askerId: userId, threadLocked: { $ne: true } });
+async function deleteHelpData(userId) {
+  const deleteUnlocked = () =>
+    HelpQuestion.deleteMany({ askerId: userId, threadLocked: { $ne: true } });
+  await deleteUnlocked();
   // Locked for an exam: keep the thread ID without the member until it's unlocked.
   await HelpQuestion.updateMany(
-    { askerId: userId },
+    { askerId: userId, threadLocked: true },
     {
-      $set: { ...NO_CLAIM, askerId: "", status: "closed", closeReason: "withdrawn", closedById: "", expiresAt: keepUntil(now) },
+      $set: {
+        ...NO_CLAIM,
+        askerId: "",
+        status: "closed",
+        closeReason: "withdrawn",
+        closedById: "",
+        ...expiry(null, true),
+      },
       $inc: { revision: 1 },
     },
   );
+  // Unlocked between those two steps
+  await deleteUnlocked();
   await HelpQuestion.updateMany(
     { assigneeId: userId },
     { $set: { assigneeId: "", claimExpiresAt: null }, $inc: { revision: 1 } },
@@ -457,7 +533,10 @@ module.exports = {
   expireClaim,
   listUnanswered,
   countUnanswered,
-  listThreadsToLock,
+  listHelpSubjects,
+  listOpenThreads,
+  listFinishedThreads,
+  holdLockedRecords,
   setThreadLocked,
   deleteHelpData,
 };

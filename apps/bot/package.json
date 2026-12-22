@@ -27,6 +27,7 @@
     "verify:cert-panel": "node scripts/verify-cert-panel.js",
     "verify:purge-user": "node scripts/verify-purge-user.js",
     "verify:exam-lock": "node scripts/verify-exam-lock.js",
+    "verify:manual-locks": "node scripts/verify-manual-locks.js",
     "verify:modmail-replies": "node scripts/verify-modmail-replies.js",
     "verify:modmail-ban": "node scripts/verify-modmail-ban.js",
     "verify:mod-dm": "node scripts/verify-mod-dm.js",

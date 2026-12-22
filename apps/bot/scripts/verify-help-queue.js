@@ -451,6 +451,213 @@ async function testLocks() {
   assert(!threadOf().locked && !threadOf().archived, "an archived thread unlocks too");
 }
 
+/** MongoDB deleting what has expired by then. */
+function expireRecords(now) {
+  const { docs } = world.questions;
+  docs.splice(0, docs.length, ...docs.filter((q) => !q.expiresAt || q.expiresAt > now));
+}
+const DAY = 24 * 60;
+
+async function testFinishedLocks() {
+  // Closed, then locked. Solved, then locked.
+  reset();
+  await ask();
+  await ask({ user: VISITOR });
+  await press(card(), "Close", student);
+  const reply = await write(AMY, { no: 2 });
+  await solve(reply, { user: VISITOR });
+  threadOf(2).archived = true;
+  const before = structuredClone([saved(1), saved(2)]);
+  const cards = [card(1).content, card(2).content];
+  setExams([PHYSICS]);
+  world.calls = [];
+  await sweepHelpQueue(client);
+  for (const no of [1, 2]) {
+    assert(threadOf(no).locked && saved(no).threadLocked, `finished question ${no} is locked`);
+    assert(saved(no).status === before[no - 1].status, "and stays finished");
+  }
+  assert(!threadOf(1).archived && threadOf(2).archived, "an archived thread is archived again");
+  assert(world.calls.join() === "thread.edit,thread.edit,thread.edit", `with nothing but the edits: ${world.calls}`);
+  world.calls = [];
+  await sweepHelpQueue(client);
+  assert(!world.calls.length, "and nothing more while they stay locked");
+  threadOf(1).locked = false;
+  await sweepHelpQueue(client);
+  assert(threadOf(1).locked, "unlocked too early, it's locked again");
+
+  // Their 30 days end during the lock.
+  expireRecords(later(60 * DAY));
+  assert(saved(1) && saved(2), "a locked thread's record doesn't expire");
+  setExams([]);
+  await sweepHelpQueue(client);
+  for (const no of [1, 2]) {
+    const [was, is] = [before[no - 1], saved(no)];
+    assert(!threadOf(no).locked && !is.threadLocked, `finished question ${no} is unlocked`);
+    assert(is.status === was.status && is.solvedReplyId === was.solvedReplyId, "without being reopened");
+    assert(is.expiresAt.getTime() === was.expiresAt.getTime() && !is.expiresAfterLock, "with its old expiry");
+    assert(card(no).content === cards[no - 1], "and its old card");
+  }
+  assert(threadOf(2).archived && rolePings() === 2, "quietly");
+  expireRecords(later(31 * DAY));
+  assert(!world.questions.docs.length, "then they expire as usual");
+
+  // Finished during the lock.
+  reset();
+  await ask();
+  await ask({ user: VISITOR });
+  const during = await write(AMY);
+  setExams([PHYSICS]);
+  await sweepHelpQueue(client);
+  await solve(during);
+  await press(card(2), "Close", { user: VISITOR });
+  expireRecords(later(60 * DAY));
+  assert(saved(1)?.status === "solved" && saved(2)?.status === "closed", "finished during the lock, they don't expire either");
+  setExams([]);
+  await sweepHelpQueue(client);
+  assert([1, 2].every((no) => !threadOf(no).locked && saved(no).expiresAt > later(29 * DAY)), "until they're unlocked");
+
+  // Marked by a version that let locked records expire.
+  Object.assign(saved(1), { threadLocked: true, expiresAt: later(1) });
+  delete saved(1).expiresAfterLock;
+  threadOf(1).locked = true;
+  setExams(new Error("mongo down"));
+  await sweepHelpQueue(client);
+  expireRecords(later(2));
+  assert(saved(1) && threadOf(1).locked, "older records are kept too, even while nothing can be confirmed");
+  setExams([]);
+  await sweepHelpQueue(client);
+  assert(!threadOf(1).locked && saved(1).expiresAt < later(2), "and unlocked");
+
+  // The record goes between reading and locking.
+  reset();
+  await ask();
+  await press(card(), "Close", student);
+  const thread = threadOf();
+  setExams([PHYSICS]);
+  world.questions.before = (name) => {
+    if (name === "findOne") expireRecords(later(31 * DAY));
+  };
+  await sweepHelpQueue(client);
+  assert(!world.questions.docs.length && !thread.locked, "a thread nobody would unlock isn't locked");
+
+  // The thread is deleted.
+  reset();
+  await ask();
+  await ask({ user: VISITOR });
+  await press(card(), "Close", student);
+  await press(card(2), "Close", { user: VISITOR });
+  world.threads.delete(saved(2).threadId);
+  setExams([PHYSICS]);
+  await sweepHelpQueue(client);
+  assert(saved(2).closeReason === "gone" && !saved(2).threadLocked, "a deleted thread is found out once");
+  await emit("threadDelete", { id: saved(1).threadId });
+  assert(!saved(1).threadLocked && saved(1).expiresAt > later(29 * DAY), "and its record may expire again");
+
+  // It's deleted while the bot is locking it.
+  reset();
+  await ask();
+  await press(card(), "Close", student);
+  setExams([PHYSICS]);
+  world.onCall = async (name, { id }) => {
+    if (name !== "thread.edit") return;
+    world.onCall = null;
+    world.threads.delete(id);
+    await emit("threadDelete", { id });
+    // Marked by a write that was already on its way
+    Object.assign(saved(), { threadLocked: true, expiresAt: null });
+    throw discordError(10003);
+  };
+  await sweepHelpQueue(client);
+  await sweepHelpQueue(client);
+  assert(!saved().threadLocked && saved().expiresAt, "its record doesn't stay forever");
+}
+
+/** Data deletion while a finished question's thread is locked. */
+async function testDeletionDuringLock() {
+  const lockSolved = async () => {
+    reset();
+    await ask();
+    await solve(await write(AMY));
+    setExams([PHYSICS]);
+    await sweepHelpQueue(client);
+    assert(threadOf().locked, "the solved question is locked");
+    return threadOf();
+  };
+  let thread = await lockSolved();
+  await deleteHelpData(STUDENT);
+  assert(!JSON.stringify(world.questions.docs).includes(STUDENT), "the student's ID goes at once");
+  expireRecords(later(60 * DAY));
+  assert(saved()?.threadLocked, "what's needed to unlock the thread stays");
+  await sweepHelpQueue(client);
+  assert(thread.locked && saved(), "for as long as it's locked");
+  setExams([]);
+  await sweepHelpQueue(client);
+  assert(!thread.locked && !world.questions.docs.length, "then the thread is unlocked and the rest deleted");
+
+  // Unlocked between the steps of the deletion.
+  await lockSolved();
+  world.questions.before = (name) => {
+    if (name === "updateMany" && saved()) saved().threadLocked = false;
+  };
+  await deleteHelpData(STUDENT);
+  assert(!world.questions.docs.length, "an unlock at the same moment leaves nothing behind");
+
+  // The database fails after unlocking.
+  thread = await lockSolved();
+  await deleteHelpData(STUDENT);
+  setExams([]);
+  world.questions.before = (name) => {
+    if (name === "deleteOne") throw new Error("mongo down");
+  };
+  await sweepHelpQueue(client);
+  assert(!thread.locked && saved().expiresAt <= new Date(), "MongoDB deletes what the bot couldn't");
+}
+
+/** A month of finished questions, locked and unlocked in bounded steps. */
+async function testManyLocks() {
+  reset();
+  await ask();
+  await press(card(), "Close", student);
+  await ask({ user: VISITOR });
+  const open = saved(2);
+  const base = saved();
+  const addFinished = async (no, locked = false) => {
+    const thread = await channel(PHYSICS).threads.create({ name: `Q${no}` });
+    Object.assign(thread, { archived: true, locked });
+    world.questions.docs.push({ ...base, questionNo: no, previewId: `p${no}`, threadId: thread.id });
+  };
+  for (let no = 3; no <= 130; no += 1) await addFinished(no);
+  // Newest first, so a moderator's locks fill a whole batch.
+  for (let no = 131; no <= 240; no += 1) await addFinished(no, true);
+
+  let running = 0;
+  let most = 0;
+  const order = [];
+  world.onCall = async (name, thread) => {
+    if (name === "thread.edit") order.push(thread.id);
+    running += 1;
+    most = Math.max(most, running);
+    await new Promise(setImmediate);
+    running -= 1;
+  };
+  const marked = () => world.questions.docs.filter((q) => q.threadLocked).length;
+  setExams([PHYSICS]);
+  const lockSteps = [];
+  for (let i = 0; i < 4; i += 1) {
+    const calls = world.calls.length;
+    await sweepHelpQueue(client);
+    lockSteps.push(marked());
+    assert(world.calls.length - calls <= 210, `a sweep has a limit: ${world.calls.length - calls} calls`);
+  }
+  assert(order[0] === open.threadId, "open questions go first");
+  assert(marked() === 130, `every other thread is locked in the end: ${lockSteps}`);
+  assert(most > 1 && most <= 5, `a few at a time: ${most}`);
+  setExams([]);
+  for (let i = 0; i < 2; i += 1) await sweepHelpQueue(client);
+  const locked = [...world.threads.values()].filter((t) => t.locked).length;
+  assert(marked() === 0 && locked === 110, "and unlocked, except the moderator's");
+}
+
 /* ================= TOTALS AND DATA ================= */
 
 async function testTotals() {
@@ -492,15 +699,16 @@ async function testDeletion() {
   assert(!JSON.stringify(world.questions.docs).includes(AMY), "a helper's ID goes from every question");
   assert(world.questions.docs.length === 3 && saved(1).status === "open", "but the questions stay");
 
+  await ask({ on: SHARED, user: VISITOR, subject: "maths" });
   const old = card(3);
   setExams([PHYSICS]);
   await sweepHelpQueue(client);
   await deleteHelpData(VISITOR);
   assert(!JSON.stringify(world.questions.docs).includes(VISITOR), "a student's ID goes at once");
-  assert(!saved(2) && saved(3).status === "closed", "with their records, except a thread that is locked now");
+  assert(!saved(4) && [2, 3].every((no) => saved(no).status === "closed"), "with their records, except threads that are locked now");
   setExams([]);
   await sweepHelpQueue(client);
-  assert(!saved(3) && ![...world.threads.values()].some((t) => t.locked), "which is unlocked, then forgotten too");
+  assert(!saved(2) && !saved(3) && ![...world.threads.values()].some((t) => t.locked), "which are unlocked, then forgotten too");
   assert((await press(old, "Take question", amy)).content.includes("isn't tracked"), "old cards say so");
   assert(totals().asked === 3, "totals stay");
 }
@@ -534,7 +742,7 @@ async function main() {
     testRegistration();
     for (const test of [
       testClaim, testAccess, testClaimExpiry, testDetail, testQueue, testSolve, testClose,
-      testDeleted, testLocks, testTotals, testDeletion, testStore,
+      testDeleted, testLocks, testFinishedLocks, testDeletionDuringLock, testManyLocks, testTotals, testDeletion, testStore,
     ]) {
       await test();
     }

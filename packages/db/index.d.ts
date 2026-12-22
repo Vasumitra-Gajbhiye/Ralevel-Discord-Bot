@@ -47,6 +47,7 @@ export declare const GuildConfig: Model<any>;
 export declare const DashboardAccess: Model<any>;
 export declare const ExamSession: Model<any>;
 export declare const ExamPaper: Model<any>;
+export declare const ManualLock: Model<any>;
 export declare const ChannelDirectory: Model<any>;
 export declare const UserPrivacy: Model<any>;
 export declare const TIME_UTC_RE: RegExp;

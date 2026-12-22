@@ -325,7 +325,8 @@ Example, as a student in #physics:
 > `/helper` → "Why does my gradient have the wrong units?" → **Post question** → ✅ **Posted:** #Q12 · Why does my gradient have the wrong units?
 
 - A channel with several subjects asks which one first.
-- Everything is checked again before posting: the switch, role gate, channel access, helper role and exam restrictions. A reference to an unreleased paper or a restricted subject is refused.
+- Everything is checked again before posting: the switch, role gate, channel access, helper role and exam restrictions.
+- The question, what they've tried and the reference are all read for syllabus codes (`9702/22`, `9702_s24_qp_22`, `9702s24`) and exam series (`utils/paperMentions.js`). A restricted subject's code or a series that isn't over is refused. Amounts such as "9702 J" are fine, except in the reference. **Edit** still opens, so the student can take it out.
 - Each student can have three open questions.
 - **Helpers and help queue staff** get the queue instead, with **Ask a question** on it. With [Community answers](systems.md#22-community-answers) on, it also has **Reviewed answers**, to suggest an explanation for `/resource`.
 - **Still stuck** on a `/resource` card opens the same form, empty. Nothing from the search is carried over.
@@ -464,6 +465,8 @@ See [Help queue](systems.md#21-help-queue) for how helpers use it.
 | **Description** | Lock a channel to prevent members from sending messages |
 | **Discord permissions** | `BanMembers` |
 | **Role access** | admin, dcHead, srMods, jrMods |
+
+The lock stays until `/unlock`, even if an exam lock on the same channel ends or is force-unlocked first.
 
 ### `/lock-status`
 
@@ -644,6 +647,8 @@ See [Help queue](systems.md#21-help-queue) for how helpers use it.
 | **Description** | Unlock a channel so members can send messages again |
 | **Discord permissions** | `BanMembers` |
 | **Role access** | admin, dcHead, srMods, jrMods |
+
+During an exam lock this only removes the manual lock. The channel stays locked until the exam lock ends, and the reply says so. To end an exam lock early, use **Operations → Exam locking**.
 
 ### `/unpin`
 
@@ -972,6 +977,7 @@ See [Results guide](systems.md#23-results-guide) for the sources and how to add 
 2. The card opens that zone's official timetable. It shows the series, the zone, whether the timetable is final or provisional, its version and when the link was checked.
 3. **I don't know my zone** and **I'm not sure** explain how to find out. They never show a timetable.
 
+- The March 2027 timetable is only for zone 4. In any other zone the reply says so and sends the student to their exams officer.
 - For the other boards it opens their official timetable page. An unsupported board gets no link.
 - Every card explains the timetable, the Key Time (Cambridge), the centre's start time and this server's discussion restriction, and says to check with the centre.
 - It never shows an exam date, never asks for a school, location or candidate number, and saves nothing.
@@ -1009,7 +1015,7 @@ See [Exam reminders](systems.md#25-exam-reminders).
 **Off by default.** Turn on **Resource finder** under **Settings → Study tools**. Covers Cambridge Chemistry 9701, Physics 9702 and Economics 9708.
 
 - **`query`** (required, autocomplete) — a course, topic, syllabus topic number or paper.
-- **`board`** (optional) — only Cambridge has links. Edexcel International and Edexcel UK are listed separately. The other boards get an honest "not covered" with a link to the website.
+- **`board`** (optional) — only Cambridge has links. Edexcel International and Edexcel UK are listed separately. The other boards get an honest "not covered" with a link to the website, also when a suggestion was picked first.
 - **`level`** (optional) — AS Level or A Level only (A2).
 
 | Example | Result |
@@ -1020,6 +1026,7 @@ See [Exam reminders](systems.md#25-exam-reminders).
 | `/resource query:9702/21 mj24 ms` | The mark scheme for component 21, May/June 2024, with the matching question paper |
 | `/resource query:9702/21 mj22 ms` | Says there is no checked link, then offers **Browse archive** |
 | `/resource query:9702 kinematics` | The topic page, with a [reviewed community answer](systems.md#22-community-answers) on the topic next to it if one is published |
+| `/resource query:physics wph11 june 2023 ms` | Says only Cambridge is covered. Pearson codes (`WPH11`, `9PH0`), OCR codes (`H556`) and "International A Level" are never read as Cambridge |
 | `/resource query:9708 paper 2` | Asks for the variant, series and year, and lists the papers that fit |
 
 - Paper requests can also be written `9702_s22_qp_21`, `9702/42/O/N/23` or `march 2024 9702/12`. The reply repeats how the request was read.
