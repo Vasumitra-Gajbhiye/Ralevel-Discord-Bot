@@ -48,7 +48,7 @@ New IDs are generated via `utils/getNextSequenceId.js`, `utils/getNextPollId.js`
 
 ---
 
-## Collections (32 models)
+## Collections (34 models)
 
 ### `users` — User
 
@@ -548,7 +548,7 @@ Staff notes on users (separate from warnings).
 | `channelId` | String | Channel ID (unique) |
 | `roleId` | String | Helper role to ping |
 
-**Written by:** `/sethelper`, read by `/helper`
+**Written by:** `/sethelper` and dashboard **Operations → Helpers**, read by `/helper` and the help queue
 
 ---
 
@@ -655,6 +655,60 @@ One private report case per server and message. Holds no message text, attachmen
 **Written by:** `reportCases.js` (**Report privately**, dashboard **Moderation → Reports**, `systems/reportNotices.js`), `utils/deleteUserData.js`
 
 **Deleted by:** TTL 90 days after closing; `/privacy delete-my-data` removes only the member's `reporters` entries
+
+---
+
+### `helpquestions` — HelpQuestion
+
+**Model:** `models/helpQuestion.js`
+
+One question from `/helper` in a help queue channel. Holds none of what the student wrote. See [Help queue](systems.md#21-help-queue).
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `questionNo` | Number | Short ID, shown as `Q12`; from the `helpQuestionNo` counter |
+| `previewId` | String | The private preview it was confirmed from |
+| `guildId` / `channelId` / `threadId` / `cardId` | String | Where it is in Discord |
+| `subjectId` | String | Exam subject ID |
+| `askerId` | String | The student. Empty if they deleted their data while the thread was locked |
+| `status` | String | `posting`, `open`, `solved` or `closed` |
+| `createdAt` / `waitingSince` | Date | When it was asked, and when it last joined the queue |
+| `assigneeId` / `claimExpiresAt` | String / Date | The helper who took it, and their deadline (`null` once they replied) |
+| `needsDetail` | Boolean | Waiting for the student |
+| `firstReplyAt` | Date | First message from someone else |
+| `solvedReplyId` | String | The reply the student chose |
+| `closeReason` / `closedById` | String | `duplicate`, `spam`, `withdrawn` or `gone` (thread deleted), and who closed it |
+| `expiresAt` | Date | 30 days after it was solved or closed; `null` while open |
+| `threadLocked` | Boolean | The bot locked the thread for a restriction |
+| `unansweredCounted` / `solvedCounted` | Boolean | Already in the totals |
+| `revision` | Number | Goes up with each change; a save for an older one is refused |
+
+**Indexes:** `{ questionNo: 1 }` unique, `{ previewId: 1 }` unique, `{ askerId: 1, status: 1 }`, `{ guildId: 1, status: 1, waitingSince: 1 }`, `{ threadId: 1 }`, `{ expiresAt: 1 }` TTL. Built when the bot or dashboard first connects.
+
+**Written by:** `packages/db/src/helpQuestions.js` only
+
+**Deleted by:** TTL 30 days after it was solved or closed; `/privacy delete-my-data`
+
+---
+
+### `helpstats` — HelpStat
+
+**Model:** `models/helpStat.js`
+
+Monthly help queue totals. Holds no question or member IDs, so `/privacy` has nothing to delete here.
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `guildId` / `month` / `subjectId` | String | Server, UTC month the question was asked, exam subject ID |
+| `asked` / `invalid` | Number | Questions posted, and those staff closed as duplicate or spam |
+| `replied` / `replyMinutes` | Number | Questions with a first reply, and the total wait for it |
+| `unanswered` | Number | No reply after 24 hours |
+| `solved` | Number | Marked solved by the student |
+| `pings` | Number | Helper role pings |
+
+**Indexes:** `{ guildId: 1, month: -1, subjectId: 1 }` (unique)
+
+**Written by:** `packages/db/src/helpQuestions.js`. **Read by:** dashboard **Operations → Helpers**. A failed count is logged and skipped.
 
 ---
 
