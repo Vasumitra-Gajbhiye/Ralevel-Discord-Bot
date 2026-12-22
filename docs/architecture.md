@@ -199,7 +199,7 @@ Five separate modules each register `interactionCreate` and self-filter:
 | `systems/certificates.js` | Certificate buttons and modals |
 | `systems/confessions.js` | Confession submit/approve/reply |
 | `systems/polls.js` | Poll vote and results buttons |
-| `systems/study.js` | `/study status` subject menu |
+| `systems/study.js` | `/study` menus (subject, element and formula choices) |
 
 There is no central interaction router (unlike messages).
 
