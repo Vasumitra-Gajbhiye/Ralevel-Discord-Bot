@@ -972,6 +972,7 @@ See [Results guide](systems.md#23-results-guide) for the sources and how to add 
 2. The card opens that zone's official timetable. It shows the series, the zone, whether the timetable is final or provisional, its version and when the link was checked.
 3. **I don't know my zone** and **I'm not sure** explain how to find out. They never show a timetable.
 
+- The March 2027 timetable is only for zone 4. In any other zone the reply says so and sends the student to their exams officer.
 - For the other boards it opens their official timetable page. An unsupported board gets no link.
 - Every card explains the timetable, the Key Time (Cambridge), the centre's start time and this server's discussion restriction, and says to check with the centre.
 - It never shows an exam date, never asks for a school, location or candidate number, and saves nothing.
