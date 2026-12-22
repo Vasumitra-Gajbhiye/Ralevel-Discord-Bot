@@ -624,6 +624,7 @@ Call it again for every autocomplete, button, modal and delayed action. Pass the
 - A paper has channel IDs but no subject, so it affects every subject mapped to one of its channels. Give subjects separate channels if they shouldn't restrict each other.
 - `ExamPaper` doesn't link sittings of the same paper in different zones. Each window is judged alone, so a session's start and end times must run from the first zone's start to the last zone's end.
 - The permanently read-only channels in `utils/permanentLocks.js` don't count as manual locks. Any other mapped channel where `@everyone` can't send always shows as restricted.
+- `/lock` and exam locks share one `@everyone` overwrite. [`ManualLock`](database.md#manuallocks--manuallock) records `/lock`, so the end of an exam keeps it until `/unlock`, and `/unlock` never opens a channel an active paper covers. Channels locked by hand in Discord, or with `/lock` before this record existed, have no record: an exam lock ending there opens them. Run `/lock` on them again.
 - Papers are cached for 10 seconds, so a dashboard change can take that long to show. Window start and end times are exact.
 
 **Dashboard: Settings → Study tools** (GuildConfig `study`)
@@ -639,7 +640,7 @@ Call it again for every autocomplete, button, modal and delayed action. Pass the
 
 **To disable:** turn off **Discussion status**. It stops within about 15 seconds. To hide `/study` from the command list too, restrict it in **Settings → Command visibility** and sync.
 
-**Verification:** `npm run verify:study-policy` and `npm run verify:study-status` (offline)
+**Verification:** `npm run verify:study-policy`, `npm run verify:study-status` and `npm run verify:manual-locks` (offline)
 
 ---
 
