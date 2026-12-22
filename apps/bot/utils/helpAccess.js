@@ -4,7 +4,8 @@
  */
 const { ChannelType, PermissionFlagsBits } = require("discord.js");
 const { HelperRole } = require("@ralevel/db");
-const { tryGetGuildConfig } = require("./guildConfigStore");
+const { memberRoleIds } = require("./definitions");
+const { resolveRoleKeys, tryGetGuildConfig } = require("./guildConfigStore");
 const {
   canUseCommand,
   findStudySubject,
@@ -91,6 +92,41 @@ async function checkAsk({ channelId, member, guild }) {
   return { channel, roleId, subjects };
 }
 
+/* ================= HELPERS AND STAFF ================= */
+
+/** Staff see every subject's questions and can close them (Settings → Study tools). */
+function isHelpStaff(member) {
+  const allowed = resolveRoleKeys(tryGetGuildConfig()?.study?.helpStaffRoleKeys ?? []);
+  return memberRoleIds(member).some((id) => allowed.includes(id));
+}
+
+const canView = (channelId, member, guild) =>
+  Boolean(
+    guild.channels.cache
+      .get(channelId)
+      ?.permissionsFor(member)
+      ?.has(PermissionFlagsBits.ViewChannel),
+  );
+
+/** Whether the member helps in this question's channel, now. */
+async function canHelp({ channelId }, member, guild) {
+  if (!canView(channelId, member, guild)) return false;
+  if (isHelpStaff(member)) return true;
+  const roleId = await getHelperRoleId(channelId);
+  return Boolean(roleId) && memberRoleIds(member).includes(roleId);
+}
+
+/** Channels whose questions the member may see in the queue. Empty for students. */
+async function getHelpChannelIds(member, guild) {
+  if (!guild || guild.id !== tryGetGuildConfig()?.guildId) return [];
+  const mappings = await withTimeout(Promise.resolve(HelperRole.find({}).lean()), READ_TIMEOUT_MS);
+  const roleIds = memberRoleIds(member);
+  const isStaff = isHelpStaff(member);
+  return mappings
+    .filter((m) => (isStaff || roleIds.includes(m.roleId)) && canView(m.channelId, member, guild))
+    .map((m) => m.channelId);
+}
+
 /** A channel where the member can ask about one of these courses ("9702"), or null. */
 async function findAskChannelId({ course, member, guild }) {
   for (const { id } of findStudySubject(course)?.channels ?? []) {
@@ -106,5 +142,8 @@ module.exports = {
   isHelpChannel,
   getHelperRoleId,
   checkAsk,
+  isHelpStaff,
+  canHelp,
+  getHelpChannelIds,
   findAskChannelId,
 };

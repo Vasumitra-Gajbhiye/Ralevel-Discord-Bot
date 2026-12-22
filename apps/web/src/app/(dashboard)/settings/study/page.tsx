@@ -2,10 +2,15 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { STUDY_FEATURES, isScheduleConfirmed } from "@ralevel/db/studyConfig";
+import {
+  DEFAULT_HELP_STAFF_ROLE_KEYS,
+  STUDY_FEATURES,
+  isScheduleConfirmed,
+} from "@ralevel/db/studyConfig";
 import type { StudyConfig } from "@ralevel/db";
 import { ChannelIdPicker } from "@/components/ChannelIdPicker";
 import { PageHeader, RestartBanner } from "@/components/PageHeader";
+import { RolePicker } from "@/components/RolePicker";
 import { SaveActions } from "@/components/SaveActions";
 import { useGuildConfig, type GuildConfigData } from "@/lib/useGuildConfig";
 import { isDraftDirty, useUnsavedChanges } from "@/lib/unsaved-changes";
@@ -23,6 +28,8 @@ function normalizeDraft(config: GuildConfigData | null): StudyConfig | null {
     approvedCards: config.study?.approvedCards ?? [],
     withdrawnResources: config.study?.withdrawnResources ?? [],
     reportChannelId: config.study?.reportChannelId ?? "",
+    helpChannelIds: config.study?.helpChannelIds ?? [],
+    helpStaffRoleKeys: config.study?.helpStaffRoleKeys ?? DEFAULT_HELP_STAFF_ROLE_KEYS,
   };
 }
 
@@ -47,8 +54,14 @@ export default function StudySettingsPage() {
   const subjects = (config.examLocking?.subjects ?? []).filter((s) => s.enabled);
   const withoutChannels = subjects.filter((s) => s.channels.length === 0).length;
   const confirmed = isScheduleConfirmed(current);
-  const { reportChannelId } = current;
-  const reportChannel = config.channels.find((c) => c.channelId === reportChannelId);
+  const { reportChannelId, helpChannelIds } = current;
+  const pickedChannel = (id: string) => ({
+    id,
+    label: config.channels.find((c) => c.channelId === id)?.label || id,
+  });
+  // The bot can't check exam restrictions for these, so it refuses questions there.
+  const examChannels = new Set(subjects.flatMap((s) => s.channels.map((c) => c.id)));
+  const helpWithoutSubject = helpChannelIds.filter((id) => !examChannels.has(id));
   // Same matching as checkSubject in apps/bot/utils/definitionCards.js
   const examNames = new Set(
     (config.examLocking?.subjects ?? []).flatMap((s) => [s.id, s.label.trim().toLowerCase()]),
@@ -185,11 +198,7 @@ export default function StudySettingsPage() {
             <label>Staff channel for new and escalated cases</label>
             <ChannelIdPicker
               channels={config.channels.filter((c) => c.channelId)}
-              selected={
-                reportChannelId
-                  ? [{ id: reportChannelId, label: reportChannel?.label || reportChannelId }]
-                  : []
-              }
+              selected={reportChannelId ? [pickedChannel(reportChannelId)] : []}
               maxItems={1}
               onChange={(selected) =>
                 setDraft({ ...current, reportChannelId: selected[0]?.id ?? "" })
@@ -200,6 +209,50 @@ export default function StudySettingsPage() {
             {reportChannelId
               ? "Messages link to the reported post and never say who reported it. Everyone who can read the channel sees them. Nothing is posted if @everyone can see it."
               : "No channel chosen, so staff have to check the queue themselves."}
+          </p>
+        </div>
+
+        <div className="card stack">
+          <div>
+            <h3 style={{ margin: 0, fontSize: "1rem" }}>Help queue</h3>
+            <p className="muted" style={{ margin: "0.35rem 0 0", fontSize: "0.85rem" }}>
+              In these channels <span className="mono">/helper</span> posts each question in its
+              own thread and keeps it in a queue. Everywhere else it only pings, as before. Each
+              channel needs a helper role in <Link href="/ops/helpers">Helpers</Link>.
+            </p>
+          </div>
+          <div className="field">
+            <label>Channels</label>
+            <ChannelIdPicker
+              channels={config.channels.filter((c) => c.channelId)}
+              selected={helpChannelIds.map(pickedChannel)}
+              removeConfirmMessage={(item) =>
+                `Stop using the help queue in "${item.label}"? Open questions stay in the queue. Changes apply after you save.`
+              }
+              onChange={(selected) =>
+                setDraft({ ...current, helpChannelIds: selected.map((c) => c.id) })
+              }
+            />
+          </div>
+          {helpWithoutSubject.length > 0 ? (
+            <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--warn-text)" }}>
+              ⚠ {helpWithoutSubject.map((id) => pickedChannel(id).label).join(", ")}{" "}
+              {helpWithoutSubject.length === 1 ? "isn’t" : "aren’t"} in{" "}
+              <Link href="/settings/exam-subjects">Exam subjects</Link>, so nobody can ask there.
+            </p>
+          ) : null}
+          <div className="field">
+            <label>Staff who see every subject and can close questions</label>
+            <RolePicker
+              roles={config.roles}
+              selectedKeys={current.helpStaffRoleKeys}
+              removeNoun="the help queue staff"
+              onChange={(helpStaffRoleKeys) => setDraft({ ...current, helpStaffRoleKeys })}
+            />
+          </div>
+          <p className="muted" style={{ margin: 0, fontSize: "0.85rem" }}>
+            Helpers can take questions in their own channels without being staff. The bot needs
+            Create Public Threads, Send Messages in Threads and Manage Threads in each channel.
           </p>
         </div>
 

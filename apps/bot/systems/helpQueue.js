@@ -3,6 +3,7 @@
  * in the custom ID and the message it is on, so they keep working after a restart.
  * Settings, roles, channel access and exam restrictions are checked on every step.
  */
+const { closeDeleted, recordReply } = require("@ralevel/db");
 const { createBoundedSet } = require("../utils/boundedSet");
 const {
   checkQuestion,
@@ -11,6 +12,12 @@ const {
   startQuestion,
 } = require("../utils/helpAsking");
 const {
+  closeForReason,
+  openQueueItem,
+  runAction,
+  showQueue,
+} = require("../utils/helpActions");
+const {
   HELP_PREFIX,
   buildQuestionForm,
   notice,
@@ -18,7 +25,8 @@ const {
   readForm,
   readPreview,
 } = require("../utils/helpMessages");
-const { recoverPostings } = require("../utils/helpPosting");
+const { sweepHelpQueue } = require("../utils/helpSweeps");
+const { refreshCard } = require("../utils/helpThreads");
 
 const SWEEP_INTERVAL_MS = 60_000;
 
@@ -82,14 +90,42 @@ const ASKING = {
   cancel: handleCancel,
 };
 
+/** Put a private result in the message that was clicked. */
+const inPlace = (run) => async (interaction, target) => {
+  await interaction.deferUpdate();
+  await interaction.editReply(await run(interaction, target));
+};
+
+/** The card is public, so its results go in a new private reply. */
+async function handleCard(interaction, target) {
+  await interaction.deferReply({ ephemeral: true });
+  await interaction.editReply(await runAction(interaction, target));
+}
+
+// Private to one member, like ASKING.
+const QUEUE = {
+  queue: inPlace(showQueue),
+  filter: inPlace((interaction) => showQueue(interaction, { filter: interaction.values[0] })),
+  open: inPlace(openQueueItem),
+};
+
+// For everyone: each action checks what this member may do.
+const ACTIONS = {
+  card: handleCard,
+  list: inPlace(runAction),
+  reason: inPlace(closeForReason),
+};
+
 async function handleInteraction(interaction) {
   const target = parseHelpId(interaction.customId);
   // Only the member who opened a form can send it.
   if (target && interaction.isModalSubmit()) return handleForm(interaction, target);
-  if (target?.userId !== interaction.user.id || !ASKING[target.action]) {
+  if (ACTIONS[target?.action]) return ACTIONS[target.action](interaction, target);
+  const handle = ASKING[target?.action] ?? QUEUE[target?.action];
+  if (!handle || target.userId !== interaction.user.id) {
     return privately(interaction, notice("❌ This belongs to someone else."));
   }
-  return ASKING[target.action](interaction, target);
+  return handle(interaction, target);
 }
 
 function helpQueueSystem(client) {
@@ -111,20 +147,34 @@ function helpQueueSystem(client) {
       await interaction[respond](failure).catch(() => {});
     }
   });
+
+  const closeWith = (filter) =>
+    closeDeleted(filter).catch((err) =>
+      console.error("[help] Couldn't close a deleted question:", err.message),
+    );
+  client.on("threadDelete", (thread) => closeWith({ threadId: thread.id }));
+  client.on("channelDelete", (channel) => closeWith({ channelId: channel.id }));
 }
 
-let sweeping = false;
-
-/** Work the database says is due, so a restart only delays it. */
-async function sweepHelpQueue(client, now = new Date()) {
-  if (sweeping || !client.isReady()) return;
-  sweeping = true;
+/**
+ * A message in a question's thread. Called by the message router for every
+ * message, so anything but one of the bot's own threads returns at once.
+ */
+async function handleHelpReply(message) {
+  const { author, channel, client, createdAt, system } = message;
+  if (system || !channel.isThread?.() || channel.ownerId !== client.user.id) return;
   try {
-    await recoverPostings(client, now);
+    const { ok, before, question } = await recordReply({
+      threadId: channel.id,
+      authorId: author.id,
+      at: createdAt,
+    });
+    if (ok && before.needsDetail !== question.needsDetail) {
+      await refreshCard(client, question.questionNo);
+    }
   } catch (err) {
-    console.error("[help] Sweep failed:", err.message);
-  } finally {
-    sweeping = false;
+    // The sweeps look for missed replies before they act on one.
+    console.error("[help] Couldn't record a reply:", err.message);
   }
 }
 
@@ -132,4 +182,4 @@ function startHelpQueueSweeper(client) {
   setInterval(() => sweepHelpQueue(client), SWEEP_INTERVAL_MS).unref();
 }
 
-module.exports = { helpQueueSystem, startHelpQueueSweeper, sweepHelpQueue };
+module.exports = { helpQueueSystem, handleHelpReply, startHelpQueueSweeper };

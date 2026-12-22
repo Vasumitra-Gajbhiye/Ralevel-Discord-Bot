@@ -296,6 +296,7 @@ const DEFAULT_COMMAND_DISCORD_PERMISSIONS = {
   resource: "",
   "Give Rep": "",
   "Report privately": "",
+  "Mark solved": "",
 };
 
 /**
@@ -405,6 +406,7 @@ const DEFAULT_COMMAND_PERMISSIONS = {
   resource: [],
   "Give Rep": [],
   "Report privately": [],
+  "Mark solved": [],
 };
 
 /**
@@ -470,6 +472,7 @@ const DEFAULT_COMMAND_EPHEMERAL = {
   privacy: true,
   "Give Rep": true,
   "Report privately": true,
+  "Mark solved": true,
   "privacy-policy": false,
   purge: true,
   purgeuser: false,

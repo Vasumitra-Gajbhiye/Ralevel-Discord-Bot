@@ -13,14 +13,10 @@ const {
   HelpStat,
   HelperRole,
   ResourceStat,
-  STUDY_FEATURES,
 } = require("@ralevel/db");
 const { fakeCollection } = require("./fakeCollection");
 const { setGuildConfig } = require("../../utils/guildConfigStore");
 const { clearPaperCache } = require("../../utils/studyPolicy");
-
-// The switch stays unavailable until helpers can work through the queue.
-STUDY_FEATURES.find((f) => f.id === "helpQueue").available = true;
 
 const HOUR = 3_600_000;
 const GUILD = "400000000000000001";
@@ -180,6 +176,8 @@ function addMessage(thread, { author, embeds = [], at = new Date(), ...fields })
     createdAt: at,
     createdTimestamp: at.getTime(),
     components: [],
+    // Kept from when it was sent: edits don't notify anyone
+    pingedRoles: fields.allowedMentions?.roles ?? [],
     ...fields,
     embeds: embeds.map((e) => (e.toJSON ? e.toJSON() : e)),
     edit: async (payload) => {

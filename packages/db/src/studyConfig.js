@@ -52,7 +52,7 @@ const STUDY_FEATURES = [
     label: "Help queue",
     description:
       "/helper previews a question, posts it in its own thread and keeps it in a queue until it's solved. Only in the channels chosen below.",
-    available: false,
+    available: true,
   },
   {
     id: "answers",

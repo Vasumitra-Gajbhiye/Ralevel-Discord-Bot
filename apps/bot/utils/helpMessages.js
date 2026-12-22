@@ -16,6 +16,12 @@ const {
   TextInputBuilder,
   TextInputStyle,
 } = require("discord.js");
+const {
+  HELP_CLAIM_MS,
+  HELP_CLOSE_REASONS,
+  HELP_LATE_MS,
+  getMessageUrl,
+} = require("@ralevel/db");
 const { REGULATIONS_URL } = require("../systems/ruleSync");
 const { cleanLine, cleanParagraph, truncate } = require("./definitions");
 const { STUDY_STATES } = require("./studyPolicy");
@@ -31,6 +37,12 @@ const ID_FORMATS = [
   [new RegExp(`^hq:(ask|pick|cancel):${SNOWFLAKE}:${SNOWFLAKE}$`), ["userId", "channelId"]],
   [new RegExp(`^hq:(post|edit):${SNOWFLAKE}:${SNOWFLAKE}:${SUBJECT}$`), ["userId", "channelId", "subjectId"]],
   [new RegExp(`^hq:(form|redo):${SNOWFLAKE}:${SUBJECT}$`), ["channelId", "subjectId"]],
+  // The queue: a filter is a subject ID, _all or _late
+  [new RegExp(`^hq:(queue|open):${SNOWFLAKE}:(_all|_late|[a-z0-9-]{1,50}):(\\d{1,4})$`), ["userId", "filter", "page"]],
+  [new RegExp(`^hq:(filter):${SNOWFLAKE}$`), ["userId"]],
+  // Actions on a question, from its card or from the queue
+  [/^hq:(card|list):(take|release|detail|close|reopen):(\d{1,9})$/, ["step", "questionNo"]],
+  [/^hq:(reason):(\d{1,9})$/, ["questionNo"]],
 ];
 
 // Short enough for every field to fit in an embed and be read on a phone.
@@ -196,10 +208,70 @@ function buildRestrictedText(decision, consequence) {
 
 /* ================= THE THREAD ================= */
 
+const CLAIM_MINUTES = HELP_CLAIM_MS / 60_000;
+
+/** One line on where the question is. `subjectName` is for the exam pause. */
+function describeStatus(question, subjectName) {
+  const { status, assigneeId, needsDetail, threadLocked } = question;
+  if (status === "solved") {
+    const { guildId, threadId, solvedReplyId } = question;
+    const url = getMessageUrl({ guildId, channelId: threadId, messageId: solvedReplyId });
+    return `✅ **Solved** by this reply: ${url}`;
+  }
+  if (status === "closed") return `🔒 **Closed:** ${HELP_CLOSE_REASONS[question.closeReason]}.`;
+  if (threadLocked) return `🔴 **Paused** while ${subjectName} is restricted. It reopens by itself.`;
+  if (needsDetail) return `💬 **Waiting for more detail** from <@${question.askerId}>.`;
+  if (assigneeId) return `🙋 <@${assigneeId}> **is helping.** Others can still reply.`;
+  return "🟡 **Waiting for a helper.** Anyone can reply.";
+}
+
+/** What can be done with the question now. `place` is "card" or "list". */
+function buildActions(question, place) {
+  const action = (step, label, style) =>
+    button(`hq:${place}:${step}:${question.questionNo}`, label, style);
+  if (question.status !== "open") {
+    return question.closeReason === "gone" ? [] : [action("reopen", "Reopen")];
+  }
+  return [
+    question.assigneeId
+      ? action("release", "Release")
+      : action("take", "Take question", ButtonStyle.Success),
+    ...(question.needsDetail ? [] : [action("detail", "Needs detail")]),
+    action("close", "Close"),
+  ];
+}
+
+function buildCardState(question, intro, subjectName) {
+  const actions = buildActions(question, "card");
+  return {
+    content: [
+      intro,
+      describeStatus(question, subjectName),
+      question.status === "open" && !question.threadLocked
+        ? "-# Got your answer? Open the menu of the reply that helped and choose **Apps → Mark solved**."
+        : null,
+    ]
+      .filter(Boolean)
+      .join("\n"),
+    components: actions.length ? [row(...actions)] : [],
+  };
+}
+
+/** The card after a change. The student's words are in its embed, which stays as it is. */
+function buildCardUpdate(message, question, subjectName) {
+  const [intro] = message.content.split("\n");
+  return { ...buildCardState(question, intro, subjectName), allowedMentions: NO_MENTIONS };
+}
+
 /** The first message in the question's thread. The only one that pings the role. */
 function buildCard({ question, roleId, subject, draft }) {
   return {
-    content: `<@&${roleId}> <@${question.askerId}> needs help with **${subject.label}**.`,
+    // Still "posting" until this message is there
+    ...buildCardState(
+      { ...question, status: "open" },
+      `<@&${roleId}> <@${question.askerId}> needs help with **${subject.label}**.`,
+      subject.label,
+    ),
     embeds: [buildQuestionEmbed(subject, draft).setFooter({ text: questionLabel(question) })],
     allowedMentions: { parse: [], roles: [roleId], users: [question.askerId] },
     // If Discord got the first try, a retry returns the same message.
@@ -208,8 +280,135 @@ function buildCard({ question, roleId, subject, draft }) {
   };
 }
 
+/** Ask the student for more. Pings only them. */
+function buildDetailRequest(question) {
+  return {
+    content: `💬 <@${question.askerId}> a helper needs a bit more to go on. Add the full question, your working, or the step where you got stuck.`,
+    allowedMentions: { parse: [], users: [question.askerId] },
+  };
+}
+
+/** Staff choose why they are closing a question. */
+function buildCloseReasons(question) {
+  const reasons = ["duplicate", "spam", "withdrawn"];
+  return notice(`Why are you closing **${questionLabel(question)}**? The reason is shown in its thread.`, [
+    row(
+      new StringSelectMenuBuilder()
+        .setCustomId(`hq:reason:${question.questionNo}`)
+        .setPlaceholder("Choose a reason")
+        .addOptions(reasons.map((value) => ({ label: HELP_CLOSE_REASONS[value], value }))),
+    ),
+  ]);
+}
+
+/* ================= THE QUEUE ================= */
+
+const QUEUE_PAGE_SIZE = 8;
+const plural = (count, noun) => `${count} ${noun}${count === 1 ? "" : "s"}`;
+
+function buildQueueLine(question, subjectName, now) {
+  const waiting = Math.floor(question.waitingSince.getTime() / 1000);
+  const late = !question.assigneeId && now - question.waitingSince >= HELP_LATE_MS;
+  const state = question.threadLocked
+    ? "🔴 paused"
+    : question.needsDetail
+      ? "💬 needs detail"
+      : question.assigneeId
+        ? `🙋 <@${question.assigneeId}>`
+        : null;
+  return [
+    `**${questionLabel(question)}** <#${question.threadId}>`,
+    truncate(subjectName, 40),
+    `${late ? "⏰ " : ""}<t:${waiting}:R>`,
+    state,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/**
+ * The private queue. Titles come from Discord through the thread links, so this
+ * holds none of the students' words.
+ * @param {{ id: string, label: string }[]} subjects  the filters to offer
+ */
+function buildQueue({ userId, filter, page, items, total, lateCount, subjects, askChannelId, now }) {
+  const pages = Math.max(1, Math.ceil(total / QUEUE_PAGE_SIZE));
+  const nameOf = (id) => subjects.find((s) => s.id === id)?.label ?? id;
+  const lines = items.map((q) => buildQueueLine(q, nameOf(q.subjectId), now));
+  const go = (target, label, disabled = false) =>
+    button(`hq:queue:${userId}:${filter}:${target}`, label).setDisabled(disabled);
+
+  const filters = [
+    { label: "All my subjects", value: "_all" },
+    { label: "Unclaimed for over 2 hours", value: "_late" },
+    ...subjects.slice(0, 23).map((s) => ({ label: truncate(s.label, 100), value: s.id })),
+  ].map((option) => ({ ...option, default: option.value === filter }));
+
+  return notice(
+    [
+      `**Help queue** · ${plural(total, "question")}, oldest first${pages > 1 ? ` · page ${page} of ${pages}` : ""}`,
+      lateCount ? `⏰ ${lateCount} unclaimed for over 2 hours` : null,
+      "",
+      ...(lines.length ? lines : ["Nothing is waiting here. 🎉"]),
+    ]
+      .filter((line) => line !== null)
+      .join("\n"),
+    [
+      row(
+        new StringSelectMenuBuilder()
+          .setCustomId(`hq:filter:${userId}`)
+          .setPlaceholder("Filter")
+          .addOptions(filters),
+      ),
+      ...(items.length
+        ? [
+            row(
+              new StringSelectMenuBuilder()
+                .setCustomId(`hq:open:${userId}:${filter}:${page}`)
+                .setPlaceholder("Take or manage a question")
+                .addOptions(
+                  items.map((q) => ({
+                    label: truncate(`${questionLabel(q)} · ${nameOf(q.subjectId)}`, 100),
+                    value: String(q.questionNo),
+                  })),
+                ),
+            ),
+          ]
+        : []),
+      row(
+        ...(pages > 1
+          ? [go(page - 1, "Previous", page <= 1), go(page + 1, "Next", page >= pages)]
+          : []),
+        go(page, "Refresh"),
+        ...(askChannelId ? [buildAskButton(userId, askChannelId, "Ask a question")] : []),
+      ),
+    ],
+  );
+}
+
+/** One question opened from the queue, with an optional result of the last action. */
+function buildQueueItem({ userId, question, subjectName, result = null }) {
+  return notice(
+    [
+      result,
+      `**${questionLabel(question)}** · ${subjectName} · <#${question.threadId}>`,
+      describeStatus(question, subjectName),
+    ]
+      .filter(Boolean)
+      .join("\n"),
+    [
+      row(
+        ...buildActions(question, "list"),
+        button(`hq:queue:${userId}:_all:1`, "Back to queue"),
+      ),
+    ],
+  );
+}
+
 module.exports = {
   HELP_PREFIX,
+  CLAIM_MINUTES,
+  QUEUE_PAGE_SIZE,
   NO_MENTIONS,
   questionLabel,
   threadPrefix,
@@ -226,4 +425,9 @@ module.exports = {
   buildPreview,
   buildRestrictedText,
   buildCard,
+  buildCardUpdate,
+  buildDetailRequest,
+  buildCloseReasons,
+  buildQueue,
+  buildQueueItem,
 };

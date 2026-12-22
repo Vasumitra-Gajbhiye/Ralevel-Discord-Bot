@@ -1071,6 +1071,17 @@
       }
     },
     {
+      "category": "helper",
+      "name": "Mark solved",
+      "fileDefault": null,
+      "payload": {
+        "name": "Mark solved",
+        "type": 3,
+        "dm_permission": false
+      },
+      "alwaysPrivate": true
+    },
+    {
       "category": "certificates",
       "name": "mark-cert-delivered",
       "fileDefault": "BanMembers",

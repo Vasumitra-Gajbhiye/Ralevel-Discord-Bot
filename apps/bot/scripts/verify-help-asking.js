@@ -13,9 +13,10 @@ const {
   HELP_MAX_OPEN, HelpQuestion, STUDY_FEATURES, buildDefaultStudy, normalizeStudyConfig,
 } = require("@ralevel/db");
 const { getCommandCatalog } = require("@ralevel/shared/commandCatalog");
-const { sweepHelpQueue, helpQueueSystem } = require("../systems/helpQueue");
+const { helpQueueSystem } = require("../systems/helpQueue");
 const { postQuestion } = require("../utils/helpPosting");
 const { parseHelpId } = require("../utils/helpMessages");
+const { sweepHelpQueue } = require("../utils/helpSweeps");
 
 const STUCK = "Why does my gradient have the wrong units?";
 const TRIED = "I divided the two readings";
@@ -27,7 +28,7 @@ const helper = (props = {}) => interact("command", { commandName: "helper", ...p
 const threads = () => [...world.threads.values()];
 const saved = () => world.questions.docs;
 /** Role pings in every thread. */
-const pings = () => threads().flatMap((t) => t.sent).filter((m) => m.allowedMentions?.roles?.length);
+const pings = () => threads().flatMap((t) => t.sent).filter((m) => m.pingedRoles.length);
 
 async function preview(values = {}, props = {}) {
   const form = await helper(props);

@@ -20,7 +20,11 @@ const definitionsSystem = require("./systems/definitions");
 const studySystem = require("./systems/study");
 const reportSystem = require("./systems/reports");
 const { startReportNotices } = require("./systems/reportNotices");
-const { helpQueueSystem, startHelpQueueSweeper } = require("./systems/helpQueue");
+const {
+  handleHelpReply,
+  helpQueueSystem,
+  startHelpQueueSweeper,
+} = require("./systems/helpQueue");
 const ruleSyncSystem = require("./systems/ruleSync");
 const modmailSystem = require("./systems/modmail");
 const modDmSystem = require("./systems/modDm");
@@ -79,6 +83,7 @@ async function connect(intentConfig) {
     handleModmailStaffReply,
     handleModDmUserMessage,
     handleModDmStaffReply,
+    handleHelpReply,
   });
   channelDirectorySystem(client);
 
