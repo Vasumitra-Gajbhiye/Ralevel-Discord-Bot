@@ -281,6 +281,8 @@ const GuildConfigSchema = new mongoose.Schema(
       approvedCards: { type: [String], default: [] },
       // IDs of /resource links members must not be shown
       withdrawnResources: { type: [String], default: [] },
+      // Staff channel for new and escalated private reports; empty = no messages
+      reportChannelId: { type: String, default: "" },
     },
     qotd: {
       reminderTemplate: {

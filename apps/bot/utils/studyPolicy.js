@@ -40,12 +40,12 @@ const loggedReasons = new Map();
 
 /**
  * The dispatcher's role gate, for autocomplete and menus, which don't pass
- * through it. No configured roles means everyone.
+ * through it. Null means everyone, an empty list means nobody.
  * @param {string} settingKey  e.g. "study status"
  */
 function canUseCommand(settingKey, member) {
   const allowed = getCommandAllowedRoleIds(settingKey);
-  if (!allowed?.length) return true;
+  if (!allowed) return true;
   return memberRoleIds(member).some((id) => allowed.includes(id));
 }
 
@@ -275,5 +275,6 @@ module.exports = {
   findStudySubject,
   subjectsForChannel,
   checkStudyAccess,
+  withTimeout,
   clearPaperCache,
 };

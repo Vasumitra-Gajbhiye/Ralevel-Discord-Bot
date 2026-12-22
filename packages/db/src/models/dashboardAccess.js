@@ -12,6 +12,8 @@ const DashboardAccessSchema = new Schema(
       index: true,
     },
     name: { type: String, default: "", trim: true },
+    // Moderation → Reports. Only someone who has it can give it to others.
+    canReviewReports: { type: Boolean, default: false },
   },
   { timestamps: true },
 );

@@ -40,7 +40,7 @@ r-alevel bot code/
 ├── Dockerfile
 ├── .env.example
 │
-├── commands/                # 99 slash commands + 1 context menu in 17 category folders
+├── commands/                # 99 slash commands + 2 context menus in 17 category folders
 │   ├── applications/
 │   ├── certificates/
 │   ├── confessions/
@@ -189,9 +189,9 @@ client.on(Events.MessageCreate, async (message) => {
 
 Handlers run **in parallel**. Each has its own try/catch — one failure does not block others.
 
-### InteractionCreate — five listeners
+### InteractionCreate — several listeners
 
-Five separate modules each register `interactionCreate` and self-filter:
+Separate modules each register `interactionCreate` and self-filter:
 
 | Module | Handles |
 |--------|---------|
@@ -200,6 +200,7 @@ Five separate modules each register `interactionCreate` and self-filter:
 | `systems/confessions.js` | Confession submit/approve/reply |
 | `systems/polls.js` | Poll vote and results buttons |
 | `systems/study.js` | `/study` and `/resource` menus, and the `/resource` feedback buttons |
+| `systems/reports.js` | **Report privately** menu and buttons |
 
 There is no central interaction router (unlike messages).
 
@@ -280,6 +281,7 @@ No cron library. All scheduling uses `setInterval` / `setTimeout` with IST timez
 | XP flush | 90s + 10s startup | Redis lock absent; orphan drain resume | `xpFlushSystem.js` |
 | QOTD reminder | 5 min + 10s startup | ≥ 6:00 AM IST, not sent today; skips MongoDB before cutoff | `qotd.js` |
 | Poll sweeper | Adaptive (5 min idle cap) + 10s startup | `deadline <= now` | `utils/pollSweeper.js` |
+| Report notices | 20s | Staff channel set; new, reopened or escalated case | `reportNotices.js` |
 | Sticky flush | Debounced 5s | After sticky repost | `sticky.js` |
 
 ---

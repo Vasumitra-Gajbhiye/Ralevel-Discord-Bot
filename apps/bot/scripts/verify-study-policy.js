@@ -190,6 +190,33 @@ function testNormalize() {
   }
 }
 
+function testRoleGate() {
+  const member = (...ids) => ({ roles: { cache: new Map(ids.map((id) => [id, { id }])) } });
+  setGuildConfig({
+    guildId: GUILD,
+    roles: [
+      { key: "admin", roleId: "role-admin" },
+      { key: "helper", roleId: "" },
+    ],
+    commandPermissions: {
+      open: [],
+      unset: ["helper"],
+      removed: ["gone"],
+      partial: ["helper", "admin"],
+    },
+  });
+  for (const key of ["open", "never saved"]) {
+    assert(policy.canUseCommand(key, member()), `"${key}" has no role gate, so it stays public`);
+  }
+  for (const key of ["unset", "removed"]) {
+    assert(!policy.canUseCommand(key, member()), `"${key}" is denied when none of its roles have an ID`);
+    assert(!policy.canUseCommand(key, member("role-admin", "")), `"${key}" is denied to staff too`);
+  }
+  assert(policy.canUseCommand("partial", member("role-admin")), "one configured role is enough");
+  assert(!policy.canUseCommand("partial", member("other")), "other members are still denied");
+  assert(!policy.canUseCommand("partial", undefined), "no member means no access");
+}
+
 function testScheduleBoundary() {
   const study = { scheduleConfirmedUntil: "2027-06-30" };
   assert(isScheduleConfirmed(study, new Date("2027-06-30T23:59:59.999Z")), "the confirmed day is inclusive");
@@ -412,6 +439,7 @@ async function main() {
   try {
     testConfigDefaults();
     testNormalize();
+    testRoleGate();
     testScheduleBoundary();
     testSubjectMatching();
     await testDisabled();

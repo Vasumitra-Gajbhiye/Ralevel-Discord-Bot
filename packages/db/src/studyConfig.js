@@ -1,7 +1,7 @@
 /**
  * Study tools settings (GuildConfig.study): one switch per feature group, the
- * date the exam schedule is confirmed up to, the approved formula cards and the
- * withdrawn /resource links.
+ * date the exam schedule is confirmed up to, the approved formula cards, the
+ * withdrawn /resource links and the staff channel for private reports.
  * Shared by the bot, the models and the dashboard, so keep this file free of
  * Mongoose.
  *
@@ -42,8 +42,9 @@ const STUDY_FEATURES = [
   {
     id: "reports",
     label: "Private reporting",
-    description: "Report a message privately to moderators.",
-    available: false,
+    description:
+      "Apps → Report privately on a message. Staff review cases in Moderation → Reports, which keeps working when this is off.",
+    available: true,
   },
   {
     id: "helpQueue",
@@ -87,6 +88,7 @@ const MAX_CARD_APPROVALS = 500;
 // Resource.id in @ralevel/shared/resourceCatalogue
 const RESOURCE_ID_RE = /^[a-z0-9-]{1,60}$/;
 const MAX_WITHDRAWN = 500;
+const CHANNEL_ID_RE = /^\d{17,20}$/;
 
 function buildDefaultStudy() {
   return {
@@ -94,6 +96,7 @@ function buildDefaultStudy() {
     scheduleConfirmedUntil: "",
     approvedCards: [],
     withdrawnResources: [],
+    reportChannelId: "",
   };
 }
 
@@ -153,6 +156,11 @@ function normalizeStudyConfig(raw, { now = new Date() } = {}) {
     errors.push(`At most ${MAX_WITHDRAWN} links can be withdrawn.`);
   }
 
+  const reportChannelId = String(input.reportChannelId ?? "").trim();
+  if (reportChannelId && !CHANNEL_ID_RE.test(reportChannelId)) {
+    errors.push("The report channel must be a Discord channel ID.");
+  }
+
   if (errors.length) return { ok: false, errors };
   return {
     ok: true,
@@ -163,6 +171,7 @@ function normalizeStudyConfig(raw, { now = new Date() } = {}) {
       scheduleConfirmedUntil,
       approvedCards,
       withdrawnResources,
+      reportChannelId,
     },
   };
 }

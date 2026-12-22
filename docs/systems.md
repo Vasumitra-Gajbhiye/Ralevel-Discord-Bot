@@ -28,6 +28,7 @@ All systems are initialized from `index.js`. There is no separate `events/` or `
 | Moderator DMs | `systems/modDm.js` | Called by router + `/dm` / `/close-dm` + buttons | MongoDB |
 | Definitions | `systems/definitions.js`, `utils/definitions.js`, `utils/definitionActions.js` | `/define` family + buttons/modals | MongoDB |
 | Resource finder | `systems/study.js`, `utils/resourceFinder.js`, `utils/resourceSearch.js`, `utils/cambridgePapers.js` | `/resource` + menus/buttons | Checked-in catalogue, MongoDB totals |
+| Private reports | `systems/reports.js`, `systems/reportNotices.js`, `utils/privateReports.js`, `packages/db/src/reportCases.js` | **Report privately** + menus/buttons, 20s interval, dashboard | MongoDB |
 | Channel directory | `systems/channelDirectory.js` | `ready` + channel create/update/delete (debounced 5s) | MongoDB |
 
 ---
@@ -41,6 +42,7 @@ All systems are initialized from `index.js`. There is no separate `events/` or `
 | Cert delivery reminders | 5 min + 15s on startup | ≥ `certificatesHourIst` IST, not sent today; skips forfeited / forfeit-scheduled | `certReminders.js` |
 | Cert forfeit sweeper | 5 min + 20s on startup | ≥ `certificatesForfeitHourIst` IST, not run today; `forfeitAt <= now` | `certForfeitSweeper.js` |
 | Poll deadline sweeper | Adaptive (5 min idle cap) + 10s on startup | `deadline <= now` | `utils/pollSweeper.js` |
+| Report notices | 20s | A staff channel is set; case changed in the last hour | `reportNotices.js` |
 | Sticky `lastMessageId` flush | Debounced 5s | After sticky repost | `sticky.js` |
 | Sticky shutdown flush | `SIGINT` / `SIGTERM` | Process exit | `sticky.js` |
 
@@ -54,7 +56,7 @@ No cron library is used — all timing is `setInterval` / `setTimeout` with manu
 
 **Purpose:** Recursively loads all slash commands from `commands/` and routes `InteractionCreate` events with permission and hierarchy checks.
 
-**Discord events:** `interactionCreate` (slash commands, autocomplete and context menu commands such as **Give Rep**)
+**Discord events:** `interactionCreate` (slash commands, autocomplete and context menu commands such as **Give Rep** and **Report privately**)
 
 **Internal flow:**
 
@@ -750,6 +752,66 @@ Only published, public pages with real content should be included, and IDs must 
 **Totals** (`resourcestats`): one record per month and course with counts of searches, requests for details, misses, **Helpful** and **Still stuck**. Member IDs, search text and links are never stored. Shown under **Study link searches** in Study tools.
 
 **Verification:** `npm run verify:resources` (offline)
+
+---
+
+## 20. Private reports
+
+**Files:** `packages/db/src/reportCases.js` (filing reports, the queue and staff actions), `packages/db/src/reportConfig.js` (categories, statuses, actions, limits), `commands/moderation/report-privately.js`, `systems/reports.js`, `utils/privateReports.js`, `systems/reportNotices.js`; dashboard `app/api/reports`, `app/(dashboard)/moderation/reports`
+
+**Purpose:** Members report a message without anyone else knowing, and staff work through the cases in the dashboard. Nothing here punishes, messages or names anyone.
+
+**Cases**
+
+- One [`ReportCase`](database.md#reportcases--reportcase) per server and message, held by a unique index. Later reports add to its count; each member counts once.
+- A new report on a closed case reopens it, so staff see it again.
+- Only IDs, categories and times are stored. The message link is built from the IDs. If the message was deleted, the link opens the channel at most.
+
+**Who can see what**
+
+| Who | Sees |
+|---|---|
+| The reporter | A private receipt, and later that they already reported the message |
+| Other reporters, the reported member | Nothing |
+| Dashboard staff | Nothing, unless they have report access |
+| Staff with report access | Category, age, count, status, assignee, message link, author ID and history. **Never who reported it**: `reporters` isn't in any API response, log or notice |
+| Someone with direct database access | Everything, including reporter IDs |
+
+**Report access** is the **Reports** tick in **Settings → Access**. It's off for everyone except the default admin and `DASHBOARD_ADMIN_EMAILS`, who always have it. Only someone who has it can give or remove it. It's checked in the database on every request, so removing it works at once.
+
+**Reviewing** (dashboard **Moderation → Reports**)
+
+| Action | Result |
+|---|---|
+| Claim | Assigned to you. An escalated case stays escalated |
+| Release | Back to the queue. Anyone may release a case, so an absent moderator can't block it |
+| Escalate | Moves to the top, unassigned, and pings the Admin role in the staff channel |
+| Dismiss / Resolve | Closes the case and starts the 90 days |
+
+Every action needs a reason, saved with who and when. A claimed case can only be escalated, dismissed or resolved by the person who claimed it. Each save names the version of the case that was on screen (`revision`), so when two people act at once the first wins, and the other gets a 409 and sees the current case. Warnings, timeouts and bans are still done with the existing commands.
+
+**Staff channel** (**Settings → Study tools → Private reports**, empty by default)
+
+- One message for each new, reopened or escalated case with the category, message link and dashboard link. Only an escalation pings, and only the Admin role.
+- Never includes reporters, counts, staff notes or message text.
+- Nothing is posted if `@everyone` can see the channel. The bot logs `[reports] No staff notices: …` with the reason. It can't tell whether a member role can see it, so check the channel's permissions yourself.
+- The notice waits on the case (`notice`), so restarts and Discord errors only delay it. After an hour it's dropped, and the case is only in the queue.
+
+**Retention and deletion**
+
+- A case, reporter IDs included, is deleted by MongoDB 90 days after it closes (`REPORT_RETENTION_DAYS`). Open cases are kept until they're closed.
+- `/privacy delete-my-data` removes the member's ID from every case at once and keeps the count. That member could then report the same message again and be counted twice.
+- Reports about a member's own messages are moderation records, which `/privacy` doesn't delete.
+
+**To enable:**
+
+1. In **Settings → Access**, tick **Reports** for the moderators who should see cases
+2. In **Settings → Study tools**, choose a staff channel (optional) and turn on **Private reporting**
+3. In **Settings → Command visibility**, press **Sync to Discord** if **Report privately** doesn't show under **Apps** yet
+
+**To disable:** turn off **Private reporting**. New reports stop within about 15 seconds, including ones a member is in the middle of. Staff can still see and work on existing cases, and notices for them still go out. To hide the menu item too, restrict it in **Settings → Command visibility** and sync.
+
+**Verification:** `npm run verify:reports` in `apps/bot` and `npm run verify:reports-api` in `apps/web` (both offline)
 
 ---
 

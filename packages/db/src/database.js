@@ -7,6 +7,7 @@ const ModmailTicket = require("./models/modmailTicket");
 const ModDm = require("./models/modDm");
 const Definition = require("./models/definition");
 const DefinitionRequest = require("./models/definitionRequest");
+const ReportCase = require("./models/reportCase");
 
 async function seedCounter(counterName, maxValue) {
   if (maxValue <= 0) return;
@@ -65,6 +66,8 @@ module.exports = async () => {
   await ModDm.init();
   // Duplicate-term detection relies on the unique subject/board/term index.
   await Definition.init();
+  // One case per reported message relies on the unique guild/message index.
+  await ReportCase.init();
 
   console.log("✅ MongoDB Connected");
 };

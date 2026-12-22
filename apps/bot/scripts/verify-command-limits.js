@@ -323,6 +323,75 @@ async function testDispatcherUsesSubcommandSettings() {
   assert(executed.includes("list") && srList.ephemeral === false, "per-subcommand ephemeral setting should apply");
 }
 
+/** A gate whose role IDs aren't set must block everyone, not open to everyone. */
+async function testDispatcherDeniesUnsetRoles() {
+  setGuildConfig({
+    guildId: "guild1",
+    roles: [
+      { key: "admin", roleId: "role-admin" },
+      { key: "srMods", roleId: "" },
+    ],
+    commandPermissions: { "t-open": [], "t-unset": ["srMods"], "t-partial": ["srMods", "admin"] },
+  });
+
+  const listeners = [];
+  const client = { on: (_event, handler) => listeners.push(handler) };
+  require("../systems/commands.js")(client);
+
+  let executed = [];
+  for (const name of ["t-open", "t-unsaved", "t-unset", "t-partial"]) {
+    client.commands.set(name, {
+      execute: async (interaction) => {
+        executed.push(name);
+        await interaction.reply("ok");
+      },
+    });
+  }
+
+  const run = async (commandName, { roles = [], contextMenu = false, dm = false } = {}) => {
+    executed = [];
+    const sent = [];
+    const interaction = {
+      commandName,
+      member: dm
+        ? null
+        : { roles: { cache: { some: (fn) => roles.some((id) => fn({ id })) } } },
+      guild: null,
+      isAutocomplete: () => false,
+      isChatInputCommand: () => !contextMenu,
+      isContextMenuCommand: () => contextMenu,
+      deferReply: async () => {},
+      reply: async (options) => sent.push(options),
+    };
+    for (const listener of listeners) await listener(interaction);
+    return { ran: executed.length === 1, reply: sent[0] };
+  };
+
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (...args) => warnings.push(args.join(" "));
+  try {
+    for (const contextMenu of [false, true]) {
+      assert((await run("t-open", { contextMenu })).ran, "no role keys means public");
+      assert((await run("t-unsaved", { contextMenu })).ran, "a command with no saved gate is public");
+      for (const roles of [[], ["role-admin"]]) {
+        const denied = await run("t-unset", { roles, contextMenu });
+        assert(!denied.ran && denied.reply.ephemeral, "unset role IDs deny everyone, privately");
+        assert(denied.reply.content.includes("permission"), "and say it's a permission problem");
+      }
+      assert((await run("t-partial", { roles: ["role-admin"], contextMenu })).ran, "one set role is enough");
+      assert(!(await run("t-partial", { roles: ["other"], contextMenu })).ran, "other roles are denied");
+    }
+    assert(!(await run("t-unset", { dm: true })).ran, "denied in DMs too");
+    assert(
+      warnings.length > 0 && warnings.every((w) => w.includes('"t-unset"')),
+      "only the misconfigured command is logged for staff",
+    );
+  } finally {
+    console.warn = originalWarn;
+  }
+}
+
 async function main() {
   testLimitGuard();
   await testDashboardSyncChecksBeforeDiscord();
@@ -332,6 +401,7 @@ async function main() {
   testOneOffMigrationPlan();
   testOneOffMigrationKeepsNewerSettings();
   await testDispatcherUsesSubcommandSettings();
+  await testDispatcherDeniesUnsetRoles();
 
   console.log(
     `verify-command-limits: all checks passed (${counts.chatInput} slash, ${counts.user} user, ${counts.message} message commands)`,

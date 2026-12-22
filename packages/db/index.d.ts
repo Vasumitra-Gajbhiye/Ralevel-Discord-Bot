@@ -1,4 +1,5 @@
 import type { Model } from "mongoose";
+import type { ReportAction, ReportCategoryId, ReportStatus } from "./src/reportConfig";
 
 export declare function connectDB(): Promise<void>;
 
@@ -35,6 +36,7 @@ export declare const HelperRole: Model<any>;
 export declare const Definition: Model<any>;
 export declare const DefinitionRequest: Model<any>;
 export declare const ResourceStat: Model<any>;
+export declare const ReportCase: Model<any>;
 export declare const GuildConfig: Model<any>;
 export declare const DashboardAccess: Model<any>;
 export declare const ExamSession: Model<any>;
@@ -168,6 +170,47 @@ export {
   type StudyConfig,
   type StudyFeature,
 } from "./src/studyConfig";
+export * from "./src/reportConfig";
+export type ReportStaff = { id: string; email: string; name: string };
+/** A case as staff see it. Never says who reported the message. */
+export type ReportCaseView = {
+  id: string;
+  status: ReportStatus;
+  category: ReportCategoryId;
+  categoryCounts: Record<ReportCategoryId, number>;
+  reportCount: number;
+  messageUrl: string;
+  authorId: string;
+  assignee: ReportStaff | null;
+  createdAt: Date;
+  closedAt: Date | null;
+  expiresAt: Date | null;
+  revision: number;
+  history: {
+    action: ReportAction | "reopen";
+    by: ReportStaff | null;
+    reason: string;
+    at: Date;
+  }[];
+};
+export declare function listReportCases(request: {
+  guildId: string;
+  view?: "active" | "closed";
+  page?: number;
+  pageSize?: number;
+}): Promise<{ items: ReportCaseView[]; total: number }>;
+export declare function applyReportAction(request: {
+  guildId: string;
+  caseId: string;
+  action: string;
+  revision: number;
+  reason: string;
+  actor: ReportStaff;
+  now?: Date;
+}): Promise<
+  | { ok: true; reportCase: ReportCaseView }
+  | { ok: false; status: 400 | 404 | 409; error: string; reportCase?: ReportCaseView }
+>;
 export type ChannelDirectoryType =
   | "text"
   | "announcement"

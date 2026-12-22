@@ -1996,6 +1996,17 @@
       }
     },
     {
+      "category": "moderation",
+      "name": "Report privately",
+      "fileDefault": null,
+      "payload": {
+        "name": "Report privately",
+        "type": 3,
+        "dm_permission": false
+      },
+      "alwaysPrivate": true
+    },
+    {
       "category": "study",
       "name": "resource",
       "fileDefault": null,

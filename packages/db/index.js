@@ -33,6 +33,7 @@ const HelperRole = require("./src/models/helperRole");
 const Definition = require("./src/models/definition");
 const DefinitionRequest = require("./src/models/definitionRequest");
 const ResourceStat = require("./src/models/resourceStat");
+const ReportCase = require("./src/models/reportCase");
 const GuildConfig = require("./src/models/guildConfig");
 const DashboardAccess = require("./src/models/dashboardAccess");
 const ExamSession = require("./src/models/examSession");
@@ -78,6 +79,8 @@ const {
   isScheduleConfirmed,
   normalizeStudyConfig,
 } = require("./src/studyConfig");
+const reportConfig = require("./src/reportConfig");
+const reportCases = require("./src/reportCases");
 const {
   MERGED_SUBCOMMAND_KEYS,
   migrateGuildConfigDocument,
@@ -131,6 +134,7 @@ module.exports = {
   Definition,
   DefinitionRequest,
   ResourceStat,
+  ReportCase,
   GuildConfig,
   DashboardAccess,
   ExamSession,
@@ -166,6 +170,8 @@ module.exports = {
   isStudyFeatureEnabled,
   isScheduleConfirmed,
   normalizeStudyConfig,
+  ...reportConfig,
+  ...reportCases,
   DEFAULT_QOTD_REMINDER_TEMPLATE,
   DEFAULT_MODMAIL_CATEGORIES,
   MERGED_SUBCOMMAND_KEYS,

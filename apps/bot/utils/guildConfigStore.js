@@ -83,7 +83,9 @@ function resolveCanonicalCommandName(deployedName) {
 }
 
 /**
- * Allowed Discord role IDs for a slash command. Empty array / missing = public.
+ * Allowed Discord role IDs for a slash command. Null = no role gate, anyone may
+ * use it. An empty array = gated, but none of its roles have an ID set, so
+ * nobody may use it.
  */
 function getCommandAllowedRoleIds(commandName, config = guildConfig) {
   if (!config?.commandPermissions) return null;

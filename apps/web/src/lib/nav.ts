@@ -26,6 +26,7 @@ export const NAV = [
   {
     label: "Moderation",
     children: [
+      { href: "/moderation/reports", label: "Reports" },
       { href: "/moderation/warnings", label: "Warnings" },
       { href: "/moderation/notes", label: "Notes" },
       { href: "/moderation/logs", label: "Mod logs" },

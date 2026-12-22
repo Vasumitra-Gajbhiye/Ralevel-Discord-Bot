@@ -131,7 +131,13 @@ module.exports = (client) => {
     // ==========================================
     const allowedRoles = getCommandAllowedRoleIds(settingKey);
 
-    if (allowedRoles && allowedRoles.length > 0) {
+    if (allowedRoles) {
+      if (allowedRoles.length === 0) {
+        console.warn(
+          `[commands] "${settingKey}" is blocked for everyone: none of its roles have an ID set (dashboard Settings → Roles).`,
+        );
+      }
+
       // Prevent crashes if someone tries to use a restricted command in a DM
       if (!interaction.member) {
         return interaction.reply({

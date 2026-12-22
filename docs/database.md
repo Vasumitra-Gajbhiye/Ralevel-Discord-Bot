@@ -48,7 +48,7 @@ New IDs are generated via `utils/getNextSequenceId.js`, `utils/getNextPollId.js`
 
 ---
 
-## Collections (30 models)
+## Collections (32 models)
 
 ### `users` — User
 
@@ -626,6 +626,50 @@ Monthly `/resource` totals. Holds no member IDs, search text or links, so `/priv
 | `reviewChannelId` / `reviewMessageId` | String | Review message in Discord |
 
 **Indexes:** `{ requesterId: 1, status: 1 }`, `{ status: 1, createdAt: -1 }`, `{ definitionId: 1 }`
+
+---
+
+### `reportcases` — ReportCase
+
+**Model:** `models/reportCase.js`
+
+One private report case per server and message. Holds no message text, attachments or usernames of members. See [Private reports](systems.md#20-private-reports).
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `guildId` / `channelId` / `messageId` | String | The reported message; its link is built from these |
+| `authorId` | String | Who wrote the message |
+| `reporters` | Array | `{ userId, category, at }`, one per member. **Private:** left out of queries by default (`select: false`) and never sent to the dashboard |
+| `reportCount` / `categoryCounts` | Number / Object | Kept apart from `reporters`, so they survive `/privacy delete-my-data` |
+| `status` | String | `open`, `claimed`, `escalated`, `dismissed` or `resolved` |
+| `assignee` | Object | `{ id, email, name }` of the dashboard user, or `null` |
+| `escalatedAt` / `closedAt` | Date | `null` until it happens |
+| `expiresAt` | Date | 90 days after closing; `null` while open |
+| `history` | Array | `{ action, by, reason, at }` for each staff action, and `reopen` without a person |
+| `revision` | Number | Goes up with each status change; a save for an older one is refused |
+| `notice` | Object | `{ kind, at }` still to be posted in the staff channel, or `null` |
+| `createdAt` | Date | First report |
+
+**Indexes:** `{ guildId: 1, messageId: 1 }` unique, `{ guildId: 1, status: 1, createdAt: 1 }`, `{ "reporters.userId": 1 }`, `{ expiresAt: 1 }` TTL. Built when the bot or dashboard first connects.
+
+**Written by:** `reportCases.js` (**Report privately**, dashboard **Moderation → Reports**, `systems/reportNotices.js`), `utils/deleteUserData.js`
+
+**Deleted by:** TTL 90 days after closing; `/privacy delete-my-data` removes only the member's `reporters` entries
+
+---
+
+### `dashboardaccesses` — DashboardAccess
+
+**Model:** `models/dashboardAccess.js`
+
+People who can use the dashboard, managed in **Settings → Access**.
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `email` | String | Sign-in email, lowercase (unique) |
+| `name` | String | Label, also shown on report cases they handle |
+| `canReviewReports` | Boolean | May see private reports (default `false`; older entries without it count as `false`) |
+| `createdAt` / `updatedAt` | Date | Auto timestamps |
 
 ---
 
