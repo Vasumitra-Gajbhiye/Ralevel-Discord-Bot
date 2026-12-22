@@ -15,11 +15,15 @@ const {
   DEFAULT_COMMAND_PERMISSIONS,
   REPORT_CATEGORIES,
   REPORT_COOLDOWN_MS,
+  applyReportAction,
   buildDefaultStudy,
   fileReport,
+  listReportCases,
+  normalizeStudyConfig,
 } = require("@ralevel/db");
 const { getCommandCatalog } = require("@ralevel/shared/commandCatalog");
 const { fakeReportCases } = require("./helpers/fakeReportCases");
+const { postNotices } = require("../systems/reportNotices");
 const { setGuildConfig } = require("../utils/guildConfigStore");
 
 const GUILD = "400000000000000001";
@@ -32,6 +36,8 @@ const AUTHOR = "210000000000000001";
 const BOT = "220000000000000001";
 const ROLE = "100000000000000001";
 const reporter = (n) => `20000000000000000${n}`;
+const STAFF_CHANNEL = "500000000000000100";
+const ADMIN_ROLE = "100000000000000009";
 const SECRET_TEXT = "SECRET MESSAGE TEXT";
 
 const NAME = "Report privately";
@@ -46,14 +52,14 @@ let db;
 let discord;
 const logs = [];
 
-function configure({ enabled = true, roles = {}, ephemeral = {}, status = true } = {}) {
+function configure({ enabled = true, roles = {}, ephemeral = {}, status = true, reportChannelId = "" } = {}) {
   setGuildConfig({
     guildId: GUILD,
-    roles: [{ key: "helper", roleId: ROLE }],
+    roles: [{ key: "helper", roleId: ROLE }, { key: "admin", roleId: ADMIN_ROLE }],
     commandPermissions: roles,
     commandEphemeral: ephemeral,
     modmail: { forumChannelId: "500000000000000777" },
-    study: { features: { reports: enabled, status } },
+    study: { features: { reports: enabled, status }, reportChannelId },
     examLocking: { subjects: [] },
   });
 }
@@ -479,6 +485,146 @@ async function testAlwaysPrivate() {
   shown(await dispatch("command", user));
 }
 
+/* ================= STAFF ================= */
+
+const moderator = { id: "user_mod", email: "mod@example.com", name: "Mod" };
+const STAFF_NOTE = "STAFF NOTE";
+const act = (action, revision, now) =>
+  applyReportAction({
+    guildId: GUILD, caseId: aCase()._id, action, revision, reason: STAFF_NOTE, actor: moderator, now,
+  });
+
+/** A staff channel that keeps what is posted in it. */
+function staffClient({ everyoneSees = false, missing = false, ready = true } = {}) {
+  const sent = [];
+  const channel = {
+    permissionsFor: () => new PermissionsBitField(everyoneSees ? PermissionFlagsBits.ViewChannel : 0n),
+    send: async (payload) => {
+      if (channel.fail) throw channel.fail;
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      sent.push(payload);
+    },
+  };
+  const guild = {
+    roles: { everyone: { id: GUILD } },
+    channels: {
+      fetch: async (id) => {
+        if (missing || id !== STAFF_CHANNEL) throw discordError(10003);
+        return channel;
+      },
+    },
+  };
+  return { sent, channel, isReady: () => ready, guilds: { cache: new Map([[GUILD, guild]]) } };
+}
+
+async function testNotices() {
+  const report = (n, category = "leak") =>
+    fileReport({
+      guildId: GUILD, channelId: CHANNEL, messageId: MESSAGE, authorId: AUTHOR, reporterId: reporter(n), category,
+    });
+
+  // No channel set: nothing is posted.
+  reset();
+  await report(1);
+  const quiet = staffClient();
+  await postNotices(quiet);
+  assert(quiet.sent.length === 0, "no channel means no messages");
+
+  configure({ reportChannelId: STAFF_CHANNEL });
+  const starting = staffClient({ ready: false });
+  await postNotices(starting);
+  assert(starting.sent.length === 0 && aCase().notice, "it waits until Discord is ready");
+  for (const options of [{ everyoneSees: true }, { missing: true }]) {
+    const wrong = staffClient(options);
+    await postNotices(wrong);
+    assert(wrong.sent.length === 0 && aCase().notice, `never posted when ${JSON.stringify(options)}`);
+  }
+
+  // The notice is on the case, so one from before a restart is still posted, once.
+  await report(2);
+  await report(3, "scam");
+  const staff = staffClient();
+  await Promise.all([postNotices(staff), postNotices(staff)]);
+  await postNotices(staff);
+  assert(staff.sent.length === 1, `one message for the case, not one per report: ${staff.sent.length}`);
+  const [first] = staff.sent;
+  assert(first.content.includes("Suspected leak") && first.content.includes(MESSAGE), "category and message link");
+  assert(first.allowedMentions.parse.length === 0 && first.allowedMentions.roles.length === 0, "a new case pings nobody");
+
+  // Escalating works, and pings admins, while members can't send new reports.
+  configure({ enabled: false, reportChannelId: STAFF_CHANNEL });
+  assert((await open(reporter(4))).content.includes("isn't turned on"), "reporting is off");
+  assert((await listReportCases({ guildId: GUILD })).total === 1, "staff still see the case");
+  assert((await act("claim", 1)).ok, "and can claim it");
+  await postNotices(staff);
+  assert(staff.sent.length === 1, "claiming posts nothing");
+  assert((await act("escalate", 2)).ok, "and escalate it");
+
+  staff.channel.fail = discordError(50013);
+  await postNotices(staff);
+  assert(aCase().notice?.kind === "escalated", "a notice that couldn't be posted is kept");
+  staff.channel.fail = null;
+  // Posted, but the database doesn't answer when it's ticked off.
+  db.before = (name) => {
+    if (name === "updateOne") throw new Error("storage is down");
+  };
+  await postNotices(staff);
+  db.before = null;
+  await postNotices(staff);
+  assert(staff.sent.length === 2 && aCase().notice === null, `posted once all the same: ${staff.sent.length}`);
+  const escalated = staff.sent[1];
+  assert(escalated.content.startsWith(`<@&${ADMIN_ROLE}>`), "escalating pings the admin role");
+  assert(String(escalated.allowedMentions.roles) === ADMIN_ROLE && !escalated.allowedMentions.parse.length, "and nobody else");
+
+  assert((await act("resolve", 3)).ok, "and resolve it");
+  await postNotices(staff);
+  assert(staff.sent.length === 2, "closing posts nothing");
+  configure({ reportChannelId: STAFF_CHANNEL });
+  await report(5);
+  await postNotices(staff);
+  assert(staff.sent.length === 3 && staff.sent[2].content.includes("reported again"), "a reopened case is announced");
+
+  for (const { content } of staff.sent) {
+    assert(!/2000000000000000\d\d/.test(content) && !content.includes(AUTHOR), "no member is named");
+    assert(!content.includes(STAFF_NOTE) && !/\b\d+ reports?\b/.test(content), "no notes or counts");
+  }
+
+  // Closed before it was posted, or older than an hour when a channel is chosen.
+  reset({ reportChannelId: STAFF_CHANNEL });
+  await report(1);
+  await act("dismiss", 1);
+  const late = staffClient();
+  await postNotices(late);
+  reset({ reportChannelId: STAFF_CHANNEL });
+  await report(1);
+  await postNotices(late, new Date(Date.now() + 2 * 60 * 60 * 1000));
+  assert(late.sent.length === 0, "closed and old cases aren't announced");
+}
+
+/** Staff notes and names stay out of everything a member can see. */
+async function testStaffNotesStayPrivate() {
+  reset();
+  assert(isReceipt(await send(reporter(1), await preview(reporter(1)))), "a case to work on");
+  await act("claim", 1);
+  await act("resolve", 2);
+  const replies = [
+    await open(reporter(1)),
+    await send(reporter(2), await preview(reporter(2))),
+  ];
+  for (const { content } of replies) {
+    assert(!content.includes(STAFF_NOTE) && !content.includes(moderator.name), "members never see staff notes or names");
+    assert(!/resolved|claimed|dismissed/i.test(content), "or what staff decided");
+  }
+}
+
+function testSettings() {
+  const save = (reportChannelId) => normalizeStudyConfig({ ...buildDefaultStudy(), reportChannelId });
+  assert(buildDefaultStudy().reportChannelId === "", "no staff channel by default");
+  assert(save(STAFF_CHANNEL).study.reportChannelId === STAFF_CHANNEL, "a channel ID is saved");
+  assert(save(undefined).study.reportChannelId === "", "older settings without one still save");
+  assert(!save("general").ok, "anything else is refused");
+}
+
 function testLogs() {
   const all = logs.join("\n");
   assert(all.includes("[reports]"), "failures are logged");
@@ -509,8 +655,6 @@ async function main() {
   try {
     require("../systems/commands.js")(client);
     require("../systems/reports.js")(client);
-    // Available only once the staff queue exists; these tests need it on.
-    require("@ralevel/db").STUDY_FEATURES.find((f) => f.id === "reports").available = true;
 
     testRegistration();
     await testHappyPath();
@@ -526,6 +670,9 @@ async function main() {
     await testStatusRoute();
     await testStorageFailure();
     await testDiscordFailures();
+    await testNotices();
+    await testStaffNotesStayPrivate();
+    testSettings();
     testLogs();
   } finally {
     restore.forEach((fn) => fn());

@@ -19,6 +19,7 @@ const confessionsSystem = require("./systems/confessions.js");
 const definitionsSystem = require("./systems/definitions");
 const studySystem = require("./systems/study");
 const reportSystem = require("./systems/reports");
+const { startReportNotices } = require("./systems/reportNotices");
 const ruleSyncSystem = require("./systems/ruleSync");
 const modmailSystem = require("./systems/modmail");
 const modDmSystem = require("./systems/modDm");
@@ -88,6 +89,7 @@ async function connect(intentConfig) {
   xpFlushSystem(client);
   pollSystem(client);
   examLockSystem(client);
+  startReportNotices(client);
 }
 
 async function connectWithFallback(intentConfig) {

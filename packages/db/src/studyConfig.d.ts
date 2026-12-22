@@ -12,6 +12,8 @@ export type StudyConfig = {
   approvedCards: string[];
   /** IDs of /resource links that members must not be shown */
   withdrawnResources: string[];
+  /** Staff channel told about new and escalated reports, or "" for no messages */
+  reportChannelId: string;
 };
 export declare const STUDY_FEATURES: StudyFeature[];
 export declare function buildDefaultStudy(): StudyConfig;

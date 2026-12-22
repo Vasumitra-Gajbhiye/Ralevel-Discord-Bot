@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { STUDY_FEATURES, isScheduleConfirmed } from "@ralevel/db/studyConfig";
 import type { StudyConfig } from "@ralevel/db";
+import { ChannelIdPicker } from "@/components/ChannelIdPicker";
 import { PageHeader, RestartBanner } from "@/components/PageHeader";
 import { SaveActions } from "@/components/SaveActions";
 import { useGuildConfig, type GuildConfigData } from "@/lib/useGuildConfig";
@@ -21,6 +22,7 @@ function normalizeDraft(config: GuildConfigData | null): StudyConfig | null {
     scheduleConfirmedUntil: config.study?.scheduleConfirmedUntil ?? "",
     approvedCards: config.study?.approvedCards ?? [],
     withdrawnResources: config.study?.withdrawnResources ?? [],
+    reportChannelId: config.study?.reportChannelId ?? "",
   };
 }
 
@@ -45,6 +47,8 @@ export default function StudySettingsPage() {
   const subjects = (config.examLocking?.subjects ?? []).filter((s) => s.enabled);
   const withoutChannels = subjects.filter((s) => s.channels.length === 0).length;
   const confirmed = isScheduleConfirmed(current);
+  const { reportChannelId } = current;
+  const reportChannel = config.channels.find((c) => c.channelId === reportChannelId);
   // Same matching as checkSubject in apps/bot/utils/definitionCards.js
   const examNames = new Set(
     (config.examLocking?.subjects ?? []).flatMap((s) => [s.id, s.label.trim().toLowerCase()]),
@@ -167,6 +171,36 @@ export default function StudySettingsPage() {
               the same name.
             </p>
           ) : null}
+        </div>
+
+        <div className="card stack">
+          <div>
+            <h3 style={{ margin: 0, fontSize: "1rem" }}>Private reports</h3>
+            <p className="muted" style={{ margin: "0.35rem 0 0", fontSize: "0.85rem" }}>
+              Staff review reports in <Link href="/moderation/reports">Reports</Link>.
+              Choose who can see them in <Link href="/settings/access">Access</Link>.
+            </p>
+          </div>
+          <div className="field">
+            <label>Staff channel for new and escalated cases</label>
+            <ChannelIdPicker
+              channels={config.channels.filter((c) => c.channelId)}
+              selected={
+                reportChannelId
+                  ? [{ id: reportChannelId, label: reportChannel?.label || reportChannelId }]
+                  : []
+              }
+              maxItems={1}
+              onChange={(selected) =>
+                setDraft({ ...current, reportChannelId: selected[0]?.id ?? "" })
+              }
+            />
+          </div>
+          <p className="muted" style={{ margin: 0, fontSize: "0.85rem" }}>
+            {reportChannelId
+              ? "Messages link to the reported post and never say who reported it. Everyone who can read the channel sees them. Nothing is posted if @everyone can see it."
+              : "No channel chosen, so staff have to check the queue themselves."}
+          </p>
         </div>
 
         <FormulaCardReview
