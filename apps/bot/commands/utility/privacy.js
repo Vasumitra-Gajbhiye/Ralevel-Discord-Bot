@@ -5,6 +5,7 @@ const {
   ButtonBuilder,
   ButtonStyle,
 } = require("discord.js");
+const { REPORT_RETENTION_DAYS } = require("@ralevel/db");
 const {
   isContentOptedOut,
   setContentOptOut,
@@ -24,8 +25,12 @@ const OPT_OUT_SCOPE =
   "It does not cover modmail or moderator DM conversations (you're sending those to staff through the bot) " +
   "or moderation tools such as /purge filters. XP counts your messages but never reads their text.";
 
+// The same text for everyone. This reply can be made public in the dashboard, so
+// it must never say whether this member has sent a report.
+const REPORTS_NOTE = `If you've used **Report privately**, your ID is kept with the report so it's counted once. Moderators aren't shown it, and it's deleted ${REPORT_RETENTION_DAYS} days after the case closes.`;
+
 const NOT_DELETED =
-  "Moderation records (warnings, notes, timeouts, bans), modmail tickets, confessions, " +
+  "Moderation records (warnings, notes, timeouts, bans, reports about your messages), modmail tickets, confessions, " +
   "certificates, XP bans and rep bans are **not** deleted. Contact staff through modmail about those.";
 
 function guildIdOf(interaction) {
@@ -59,11 +64,12 @@ async function handleStatus(interaction) {
           "• Which messages you gave or received rep for (kept 30 days)",
           `• Poll votes: **${data.pollVotes}**`,
           "• Your privacy preferences",
+          `• ${REPORTS_NOTE}`,
         ].join("\n"),
       },
       {
         name: "Deleting your data",
-        value: `\`/privacy delete-my-data\` removes your XP, message count, reputation (and rep records) and poll votes.\n${NOT_DELETED}`,
+        value: `\`/privacy delete-my-data\` removes your XP, message count, reputation (and rep records), poll votes and your ID in private reports you've sent.\n${NOT_DELETED}`,
       },
       { name: "Privacy policy", value: PRIVACY_POLICY_URL },
     )
@@ -110,7 +116,7 @@ async function handleDeleteMyData(interaction) {
     content: [
       "⚠️ **Delete your data?** This can't be undone.",
       "",
-      "This permanently deletes your **XP and message count**, **reputation** (and records of rep you gave or received) and **poll votes**, and removes rank / reputation roles they earned you.",
+      "This permanently deletes your **XP and message count**, **reputation** (and records of rep you gave or received) and **poll votes**, and removes rank / reputation roles they earned you. It also removes your ID from any **private reports** you've sent; the reports stay.",
       "Your message-content setting is kept.",
       "",
       NOT_DELETED,
@@ -160,7 +166,7 @@ async function handleDeleteMyData(interaction) {
 
   return interaction.editReply({
     content: [
-      "🗑️ Your data has been deleted: XP, message count, reputation, poll votes and any pending XP.",
+      "🗑️ Your data has been deleted: XP, message count, reputation, poll votes, any pending XP and your ID in private reports.",
       isContentOptedOut(userId)
         ? "Message-content processing is still **off** for you."
         : "Message-content processing is **on** (`/privacy message-content off` to opt out).",

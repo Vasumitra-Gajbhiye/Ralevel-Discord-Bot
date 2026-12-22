@@ -100,6 +100,17 @@ function createTracker() {
     XpFlushGrant: {
       deleteMany: async () => (record("XpFlushGrant.deleteMany"), { deletedCount: 2 }),
     },
+    ReportCase: {
+      updateMany: async (filter, update) => {
+        record("ReportCase.updateMany");
+        assert(filter["reporters.userId"] === "leaver", "only cases the member reported");
+        assert(
+          JSON.stringify(update) === JSON.stringify({ $pull: { reporters: { userId: "leaver" } } }),
+          "only their ID goes: the case and its counts stay"
+        );
+        return { modifiedCount: 2 };
+      },
+    },
     UserPrivacy: {
       find: () =>
         query("UserPrivacy.find", () =>
@@ -395,11 +406,21 @@ async function testDeleteTouchesOnlyEngagementData() {
   const { deletion } = loadWithMocks(tracker, redis);
   const member = createMockMember("leaver", ["role-rank1", "role-rank2", "role-beginner"]);
 
-  const result = await deletion.deleteUserData({
-    guild: createMockGuild(member),
-    guildId: "guild1",
-    userId: "leaver",
-  });
+  const logged = [];
+  const originalLog = console.log;
+  console.log = (...args) => logged.push(args.join(" "));
+  let result;
+  try {
+    result = await deletion.deleteUserData({
+      guild: createMockGuild(member),
+      guildId: "guild1",
+      userId: "leaver",
+    });
+  } finally {
+    console.log = originalLog;
+  }
+  assert(logged.length === 1 && !/report/i.test(logged[0]), "the log line must not say the member sent reports");
+  assert(!/report/i.test(JSON.stringify(result)), "nor does the result");
 
   assert(result.busy === false, "should not report busy when lock is free");
   assert(result.deleted.repGrants === 4, "should report deleted rep grants");
@@ -411,6 +432,7 @@ async function testDeleteTouchesOnlyEngagementData() {
     "PollVote.deleteMany",
     "Poll.updateMany",
     "XpFlushGrant.deleteMany",
+    "ReportCase.updateMany",
     "UserPrivacy.updateOne",
   ];
   const touched = [...new Set(tracker.touched)].sort();
@@ -536,6 +558,21 @@ async function testMessageContentOffOptsOut() {
   assert(!optOut.isContentOptedOut("member"), "message-content on should opt the member back in");
 }
 
+/** /privacy replies can be made public, so they can't depend on sent reports. */
+async function testRepliesDontRevealReports() {
+  const tracker = createTracker();
+  const { privacyCommand } = loadWithMocks(tracker, createMockRedis());
+  let reply;
+  await privacyCommand.execute({
+    guildId: "guild1",
+    user: { id: "member" },
+    options: { getSubcommand: () => "status" },
+    reply: async (payload) => (reply = JSON.stringify(payload.embeds[0].toJSON())),
+  });
+  assert(reply.includes("If you've used **Report privately**"), "status explains what is kept");
+  assert(!tracker.touched.some((t) => t.startsWith("ReportCase")), "without looking up this member's reports");
+}
+
 async function main() {
   setupTestGuildConfig();
   await testLoadAndToggleOptOut();
@@ -547,6 +584,7 @@ async function main() {
   await testDeletionCooldown();
   testCommandRegistration();
   await testMessageContentOffOptsOut();
+  await testRepliesDontRevealReports();
 
   console.log("verify-privacy: all checks passed");
   // sticky.js registers SIGINT/SIGTERM flush handlers.
