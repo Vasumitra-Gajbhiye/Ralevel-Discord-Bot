@@ -1,8 +1,8 @@
 /**
  * Handles the menus and buttons shown by /study status, element, formula,
- * results and exams, and by /resource. All state is in the custom ID and the selected
- * value, so they keep working after a restart. Each lookup checks the feature
- * and restrictions again.
+ * grade-thresholds and exam-timetable, and by /resource and /past-paper. All state is
+ * in the custom ID and the selected value, so they keep working after a restart. Each
+ * lookup checks the feature and restrictions again.
  */
 const { createBoundedSet } = require("../utils/boundedSet");
 const {
@@ -13,6 +13,11 @@ const {
   answerFeedback,
   lookupResourceChoice,
 } = require("../utils/resourceFinder");
+const {
+  PAST_PAPER_PREFIX,
+  PAST_PAPER_SETTING_KEY,
+  lookupPastPaperChoice,
+} = require("../utils/pastPapers");
 const {
   RESULTS_MENU_PREFIX,
   RESULTS_SETTING_KEY,
@@ -68,6 +73,16 @@ const MENUS = [
     settingKey: RESOURCE_SETTING_KEY,
     buildResult: (interaction) =>
       lookupResourceChoice({
+        value: interaction.values[0],
+        userId: interaction.user.id,
+        guild: interaction.guild,
+      }),
+  },
+  {
+    prefix: PAST_PAPER_PREFIX,
+    settingKey: PAST_PAPER_SETTING_KEY,
+    buildResult: (interaction) =>
+      lookupPastPaperChoice({
         value: interaction.values[0],
         userId: interaction.user.id,
         guild: interaction.guild,

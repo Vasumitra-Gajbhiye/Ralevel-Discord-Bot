@@ -37,6 +37,7 @@ const {
   parseResourceQuery,
   searchResources,
 } = require("../utils/resourceSearch");
+const { clearSittingCache } = require("../utils/pastPapers");
 const { clearPaperCache } = require("../utils/studyPolicy");
 
 const GUILD = "400000000000000001";
@@ -46,6 +47,15 @@ const CHEMISTRY = "500000000000000001";
 const PHYSICS = "500000000000000002";
 const ECONOMICS = "500000000000000003";
 const HOUR = 3_600_000;
+
+// Best Exam Help, which has no papers unless a check adds some. "9702 2022 s" -> page
+const sittings = new Map();
+global.fetch = async (url, { method } = {}) => {
+  if (method === "HEAD") return { status: 200 };
+  const [, code, year, series] = String(url).match(/-(\d{4})\/(\d{4})\/([msw])\w+\.php$/);
+  const html = sittings.get(`${code} ${year} ${series}`);
+  return { ok: Boolean(html), status: html ? 200 : 404, text: async () => html };
+};
 const NOW = new Date("2026-12-22T12:00:00Z");
 
 function assert(condition, message) {
@@ -610,6 +620,38 @@ async function testPapers() {
   assert(unreleased.content.includes("isn't over") && !unreleased.embed, "unreleased papers get no link");
 }
 
+/** Papers the catalogue doesn't have are looked up on Best Exam Help. */
+async function testPaperSite() {
+  configure();
+  stubPapers();
+  stubStats();
+  clearSittingCache();
+  sittings.set("9702 2022 s", "9702-s22-qp-21.php 9702-s22-ms-21.php 9702-s22-qp-22.php");
+  sittings.set("9709 2023 s", "9709-s23-qp-12.php 9709-s23-ms-12.php");
+  try {
+    const found = await find("9702/21 mj22 ms");
+    assert(found.embed.title === "Physics 9702/21, May/June 2022", "a paper without a checked link");
+    assert(found.text.includes("/physics-9702/2022/9702_s22_ms_21.pdf"), "links its mark scheme");
+    assert((await find("9702 mj22 p2")).options.length === 2, "a missing variant is a choice");
+    assert((await find("9702/21 mj24 ms")).url.includes("cambridgeinternational.org"), "checked links still come first");
+    assert((await find("9702/23 mj22")).content.includes("don't have a checked link"), "a variant that wasn't set");
+    stubStats();
+    const maths = await find("9709/12 mj23");
+    assert(maths.content.includes("can't confirm"), "a subject the server hasn't set up stays hidden");
+    configure({ subjects: [...SUBJECTS, subject("mathematics", "Mathematics", ["9709"], PHYSICS)] });
+    assert((await find("9709/12 mj23")).embed.title === "Mathematics 9709/12, May/June 2023", "other subjects work too");
+    assert(!counted().includes("noMatch"), "and don't count as missing");
+    assert((await find("9709 differentiation")).content.includes("`/past-paper`"), "topics point to /past-paper");
+    assert((await find("edexcel 9709/12 mj23")).content.includes("Edexcel"), "another board never gets a Cambridge paper");
+    configure();
+    stubPapers([PHYSICS]);
+    assert((await find("9702/21 mj22 ms")).content.startsWith("🔴"), "hidden while Physics is locked");
+  } finally {
+    sittings.clear();
+    clearSittingCache();
+  }
+}
+
 async function testPaperPairing() {
   configure();
   stubPapers();
@@ -712,7 +754,7 @@ async function testFeedback() {
   assert(thanked.url === card.url && thanked.embed, "the link stays");
   const help = result(await press(card, stuck));
   assert(help.content.includes("`/ask-helper`"), "points to /helper by its deployed name");
-  assert(help.content.includes("Nothing from this search has been posted"), "nothing is shared");
+  assert(help.content.includes("No question has been posted for you"), "nothing is shared");
   assert(counted() === "9702:helpful 9702:stillStuck", `counts by course, got ${counted()}`);
 
   // A double tap on the same card.
@@ -737,15 +779,19 @@ async function testFeedback() {
 }
 
 async function testPrivacyAndAccess() {
-  configure({ ephemeral: { resource: false } });
   stubPapers();
   stubStats();
-  const calls = await dispatch("command", { options: { getString: (o) => (o === "query" ? "9702 2.1" : null) } });
-  assert(calls[0].method === "deferReply" && calls[0].payload.ephemeral === true, "private even if the dashboard says public");
-  assert(DEFAULT_COMMAND_EPHEMERAL.resource === true, "private by default");
+  for (const [ephemeral, expected] of [[{}, false], [{ resource: false }, false], [{ resource: true }, true]]) {
+    configure({ ephemeral });
+    const calls = await dispatch("command", { options: { getString: (o) => (o === "query" ? "9702 2.1" : null) } });
+    assert(calls[0].method === "deferReply" && calls[0].payload.ephemeral === expected, "public unless the dashboard says private");
+    assert(!result(calls).text.includes("Only you"), "the card doesn't claim to be private");
+  }
+  configure();
+  assert(DEFAULT_COMMAND_EPHEMERAL.resource === false, "public by default");
   assert(DEFAULT_COMMAND_PERMISSIONS.resource.length === 0, "open to everyone by default");
   assert(DEFAULT_COMMAND_DISCORD_PERMISSIONS.resource === "", "no Discord permission needed");
-  assert(getCommandCatalog().find((c) => c.name === "resource")?.alwaysPrivate === true, "the dashboard knows it is private");
+  assert(!getCommandCatalog().find((c) => c.name === "resource")?.alwaysPrivate, "the dashboard can change it");
 
   const secret = "zzz my name is sam";
   const typed = await find(secret);
@@ -814,6 +860,7 @@ async function main() {
     testCard,
     testUnsupported,
     testPapers,
+    testPaperSite,
     testPaperPairing,
     testStaleLinks,
     testRestrictions,

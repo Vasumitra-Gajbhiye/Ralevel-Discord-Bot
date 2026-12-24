@@ -15,8 +15,6 @@ const readFilters = (interaction) => ({
 });
 
 module.exports = {
-  // Searches are private whatever the dashboard says, see systems/commands.js.
-  alwaysPrivate: true,
   data: new SlashCommandBuilder()
     .setName("resource")
     .setDescription("Find checked notes, practice, past papers and mark schemes")
@@ -47,7 +45,7 @@ module.exports = {
   },
 
   async execute(interaction) {
-    await interaction.deferReply({ ephemeral: true });
+    await interaction.deferReply();
     return interaction.editReply(
       await lookupResource({
         query: interaction.options.getString("query"),
