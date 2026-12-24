@@ -1,5 +1,5 @@
 /**
- * Offline checks for /study results: the exam board links and subject lists, then
+ * Offline checks for /study grade-thresholds: the exam board links and subject lists, then
  * the command and its menus through the real dispatcher (systems/commands.js) and
  * component handler (systems/study.js).
  * Uses stubs only: never connects to Mongo, Redis, Discord or the internet.
@@ -26,7 +26,7 @@ const run = (subject, { qualification, series, papers } = {}, props = {}) =>
   interact("command", {
     commandName: "study",
     options: {
-      getSubcommand: () => "results",
+      getSubcommand: () => "grade-thresholds",
       getString: (name) => ({ subject, qualification, series, papers })[name] ?? null,
     },
     ...props,
@@ -42,7 +42,7 @@ async function complete(focused, strings = {}, props = {}) {
     isStringSelectMenu: () => false,
     isButton: () => false,
     options: {
-      getSubcommand: () => "results",
+      getSubcommand: () => "grade-thresholds",
       getFocused: () => ({ name: focused, value: strings[focused] ?? "" }),
       getString: (name) => strings[name] ?? null,
     },
@@ -314,7 +314,7 @@ async function testAccess() {
   assert((await choose(menu, optionFor(menu, "June 2026"))).content.includes("isn't turned on"), "open menus stop");
   assert(!(await complete("subject", { subject: "phy" })).length && !(await complete("series", { subject: "cambridge~9702~~" })).length, "autocomplete stops");
 
-  configure({ ...ON, roles: { "study results": ["mods"] } });
+  configure({ ...ON, roles: { "study grade-thresholds": ["mods"] } });
   assert((await run("9702")).content.includes("do not have permission"), "role gate");
   assert((await choose(menu, optionFor(menu, "June 2026"))).content.includes("do not have permission"), "role gate in menus");
   assert(!(await complete("subject", { subject: "phy" })).length, "role gate in autocomplete");
@@ -328,8 +328,8 @@ async function testAccess() {
   }
   assert(!urls(await run("9702", { series: "s26" }, { guild: { ...world.guild, id: "400000000000000009" } })).length, "nothing in another server");
 
-  assert(DEFAULT_COMMAND_EPHEMERAL["study results"] === true, "private by default");
-  configure({ ...ON, ephemeral: { "study results": false } });
+  assert(DEFAULT_COMMAND_EPHEMERAL["study grade-thresholds"] === true, "private by default");
+  configure({ ...ON, ephemeral: { "study grade-thresholds": false } });
   assert((await run("9702", {}, { mayBePublic: true })).isPrivate === false, "visibility follows the dashboard");
 }
 

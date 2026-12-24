@@ -10,8 +10,8 @@ module.exports = buildSubcommandCommand(
     require("./table"),
     require("./element"),
     require("./formula"),
-    require("./results"),
-    require("./exams"),
+    require("./grade-thresholds"),
+    require("./exam-timetable"),
     require("./reminders"),
   ],
 );

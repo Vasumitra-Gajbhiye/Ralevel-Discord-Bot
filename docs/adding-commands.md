@@ -377,7 +377,7 @@ Before opening a PR with a new command:
 - [ ] Hierarchy mapping added to `systems/commands.js` (if moderation)
 - [ ] Discord permission bits set on the SlashCommandBuilder (if should be hidden from non-mods)
 - [ ] Still under 100 slash commands (`verify:command-limits`)
-- [ ] If replies must never be public, export `alwaysPrivate: true`. The dispatcher then ignores the dashboard's ephemeral setting, and the dashboard shows it as locked (see `/resource`). For one subcommand, put it on that subcommand's module (see `/study exams`)
+- [ ] If replies must never be public, export `alwaysPrivate: true`. The dispatcher then ignores the dashboard's ephemeral setting, and the dashboard shows it as locked. For one subcommand, put it on that subcommand's module (see `/study exam-timetable`)
 - [ ] Restart bot — catalog export and Discord registration happen automatically
 - [ ] Confirm new command appears on **Settings → Commands** and **Settings → Command visibility**
 - [ ] If using a custom display name, save and **Sync to Discord** from **Settings → Commands**

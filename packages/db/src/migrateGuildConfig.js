@@ -52,6 +52,8 @@ const DEFAULT_BAN_APPEAL_APPROVER_ROLE_KEYS = ["admin", "dcHead"];
 
 const RENAMED_COMMAND_PERMISSION_KEYS = {
   "moderation-logs": "moderation-history",
+  "study results": "study grade-thresholds",
+  "study exams": "study exam-timetable",
 };
 
 function renameCommandPermissionKeys(map) {
@@ -177,6 +179,19 @@ function syncCommandPermissionMap(existing, catalogDefaults, catalogNames) {
     map: pruned.map,
     changed: renamed.changed || merged.changed || pruned.changed,
   };
+}
+
+/**
+ * /resource used to ignore its visibility setting and always answer in private, so
+ * a saved "private" was never anyone's choice. It became public together with
+ * /past-paper: a config without that key is from before, and is switched once.
+ */
+function syncCommandEphemeralMap(existing, catalogDefaults, settingKeys) {
+  const map = existing instanceof Map ? Object.fromEntries(existing) : { ...(existing || {}) };
+  const isOlder = map.resource === true && !("past-paper" in map);
+  if (isOlder) map.resource = false;
+  const synced = syncCommandPermissionMap(map, catalogDefaults, settingKeys);
+  return { map: synced.map, changed: isOlder || synced.changed };
 }
 
 function resolveBanAppealApproverRoleKeys(raw) {
@@ -557,7 +572,7 @@ async function migrateGuildConfigDocument(GuildConfig, guildId) {
   ) {
     $set.commandEphemeral = { ...ephemeralDefaults };
   } else {
-    const syncedEphemeral = syncCommandPermissionMap(
+    const syncedEphemeral = syncCommandEphemeralMap(
       raw.commandEphemeral,
       ephemeralDefaults,
       settingKeys,
@@ -746,7 +761,8 @@ function migrateGuildConfigInPlace(doc) {
     ["commandDiscordPermissions", discordDefaults, catalogNames],
     ["commandEphemeral", ephemeralDefaults, settingKeys],
   ]) {
-    const synced = syncCommandPermissionMap(doc[field], defaults, keys);
+    const sync = field === "commandEphemeral" ? syncCommandEphemeralMap : syncCommandPermissionMap;
+    const synced = sync(doc[field], defaults, keys);
     if (synced.changed) {
       doc[field] = synced.map;
       doc.markModified(field);

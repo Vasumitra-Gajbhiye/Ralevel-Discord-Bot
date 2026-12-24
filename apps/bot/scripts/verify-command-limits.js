@@ -174,6 +174,29 @@ function testStartupMigrationKeepsLegacyKeys() {
   assert(!("sticky add" in doc.commandDiscordPermissions), "visibility is per top-level command only");
 }
 
+/** /study results and exams were renamed, and /resource became public with /past-paper. */
+function testStudyRenames() {
+  const migrate = (commandPermissions, commandEphemeral) => {
+    const doc = realDb.buildDefaultGuildConfig("guild1");
+    Object.assign(doc, { markModified: () => {}, commandPermissions, commandEphemeral });
+    realDb.migrateGuildConfigInPlace(doc);
+    return doc;
+  };
+  const old = migrate(
+    { "study results": ["admin"], "study exams": ["helper"] },
+    { "study results": false, "study exams": true, resource: true },
+  );
+  assert(old.commandPermissions["study grade-thresholds"].join() === "admin", "role gate moves to grade-thresholds");
+  assert(old.commandPermissions["study exam-timetable"].join() === "helper", "role gate moves to exam-timetable");
+  assert(old.commandEphemeral["study grade-thresholds"] === false, "visibility moves too");
+  assert(!("study results" in old.commandPermissions) && !("study exams" in old.commandEphemeral), "old names are gone");
+  assert(old.commandEphemeral.resource === false, "/resource becomes public once");
+  assert(old.commandEphemeral["past-paper"] === false, "/past-paper is public");
+
+  const chosen = migrate({}, { ...old.commandEphemeral, resource: true });
+  assert(chosen.commandEphemeral.resource === true, "a later choice to make it private is kept");
+}
+
 function testOneOffMigrationPlan() {
   const raw = {
     commandPermissions: { "add-sticky": ["admin"], "sticky-log": [], ban: ["admin"] },
@@ -398,6 +421,7 @@ async function main() {
   const counts = testDeployedCommands();
   testDefaultsUseSubcommandKeys();
   testStartupMigrationKeepsLegacyKeys();
+  testStudyRenames();
   testOneOffMigrationPlan();
   testOneOffMigrationKeepsNewerSettings();
   await testDispatcherUsesSubcommandSettings();

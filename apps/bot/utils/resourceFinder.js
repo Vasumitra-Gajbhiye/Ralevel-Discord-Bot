@@ -34,6 +34,7 @@ const {
   getPublishedAnswers,
   isAnswerId,
 } = require("./publishedAnswers");
+const { lookupPaperRequest, readPaperReference } = require("./pastPapers");
 const { canUseCommand, isStudyFeatureEnabled } = require("./studyPolicy");
 const {
   MAX_OPTIONS,
@@ -141,7 +142,7 @@ function buildResourceMessage({ best, alternatives = [], heading = "Also useful"
         checkedText(best, now),
       ].join("\n"),
     )
-    .setFooter({ text: "Only you can see this. Your search isn't saved." });
+    .setFooter({ text: "Your search isn't saved." });
   if (alternatives.length) {
     embed.addFields({ name: heading, value: alternatives.map(listLink).join("\n") });
   }
@@ -182,6 +183,9 @@ function buildUnsupportedMessage({ board, unsupported, edexcel }) {
     );
   } else if (unsupported === "board" || board) {
     lines.push("Other boards use different papers and topics, so I won't guess a Cambridge match.");
+  }
+  if (unsupported === "subject") {
+    lines.push("For past papers of any other Cambridge subject, use `/past-paper`.");
   }
   lines.push(`Browse every subject on r/alevel: <${ALL_SUBJECTS_URL}>`);
   return buildNotice(lines.join("\n"));
@@ -352,6 +356,10 @@ async function answerRequest(request, { userId, guild, now }) {
     const { course } = outcome;
     const decision = (await checkCourses([course], guild)).get(course);
     if (!decision.allowed) return { message: buildHiddenMessage(decision), course, counts: [] };
+    if (["paper-missing", "paper-details"].includes(outcome.type)) {
+      const found = await lookupPaperRequest({ code: course, paper: request.paper, userId, guild, now });
+      if (found) return { message: found, course, counts: [] };
+    }
     const counts = { paper: [], "paper-details": ["clarified"] }[outcome.type] ?? ["noMatch"];
     return { message: buildPaperMessage(outcome, request, { userId, now }), course, counts };
   }
@@ -409,6 +417,14 @@ async function lookupResource({ query, board = null, level = null, userId, guild
   }
 
   const request = parseResourceQuery(query, { level, board });
+  if (request.unsupported === "subject" && isCoveredBoard(board)) {
+    const reference = readPaperReference(query);
+    const found = reference && (await lookupPaperRequest({ ...reference, ...context }));
+    if (found) {
+      countResource(null, ["searches"]);
+      return found;
+    }
+  }
   if (request.unsupported || !isCoveredBoard(board)) {
     countResource(null, ["searches", "noMatch"]);
     countTopicGap(OTHER_TOPIC, "searches");
@@ -456,7 +472,7 @@ async function suggestForQuestion({ text, courses, member, guild }) {
  */
 async function buildStuckHelp({ course, userId, member, guild }) {
   const nothingShared =
-    "Nothing from this search has been posted or shared. Leave out names, candidate details and anything from an ongoing exam.";
+    "No question has been posted for you. Leave out names, candidate details and anything from an ongoing exam.";
   const channelId = await findAskChannelId({ course, member, guild }).catch((err) => {
     console.error("[resource] Couldn't look up the help queue:", err.message);
     return null;

@@ -1,6 +1,6 @@
 /**
  * Exam series as short IDs: j(anuary), m(arch), s (June) or w (the autumn one) and
- * the year, e.g. "s26". Shared by /study results and /study exams.
+ * the year, e.g. "s26". Shared by /study grade-thresholds and /study exam-timetable.
  */
 const { isSeriesOver, parseCambridgePaper } = require("@ralevel/shared/cambridgePapers");
 const { plain } = require("./studyReference");

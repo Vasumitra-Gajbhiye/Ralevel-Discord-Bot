@@ -199,7 +199,7 @@ Separate modules each register `interactionCreate` and self-filter:
 | `systems/certificates.js` | Certificate buttons and modals |
 | `systems/confessions.js` | Confession submit/approve/reply |
 | `systems/polls.js` | Poll vote and results buttons |
-| `systems/study.js` | `/study` and `/resource` menus and buttons |
+| `systems/study.js` | `/study`, `/resource` and `/past-paper` menus and buttons |
 | `systems/reports.js` | **Report privately** menu and buttons |
 | `systems/helpQueue.js` | `/helper` form, preview, question card and queue |
 | `systems/communityAnswers.js` | Suggesting reviewed answers from the queue |

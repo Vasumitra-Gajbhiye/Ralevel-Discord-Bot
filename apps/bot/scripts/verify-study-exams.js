@@ -1,5 +1,5 @@
 /**
- * Offline checks for /study exams through the real dispatcher (systems/commands.js)
+ * Offline checks for /study exam-timetable through the real dispatcher (systems/commands.js)
  * and component handler (systems/study.js).
  * Uses stubs only: never connects to Mongo, Redis, Discord or the internet.
  */
@@ -23,7 +23,7 @@ const DOCUMENTS = TIMETABLES.filter((l) => l.kind === "document");
 const run = (options = {}, props = {}) =>
   interact("command", {
     commandName: "study",
-    options: { getSubcommand: () => "exams", getString: (name) => options[name] ?? null },
+    options: { getSubcommand: () => "exam-timetable", getString: (name) => options[name] ?? null },
     ...props,
   });
 const urls = (reply) => reply.controls.map((c) => c.url).filter(Boolean);
@@ -246,13 +246,13 @@ async function testOtherBoards() {
 /* ================= PRIVACY AND ACCESS ================= */
 
 async function testPrivate() {
-  reset({ ...ON, ephemeral: { "study exams": false } });
+  reset({ ...ON, ephemeral: { "study exam-timetable": false } });
   // interact() fails if any new reply is public.
   assert((await run()).isPrivate, "private even when the dashboard says public");
   assert((await run({ board: "aqa" })).isPrivate, "for every board");
   const entry = getCommandCatalog().find((c) => c.name === "study");
-  assert(entry.alwaysPrivateSubcommands.includes("exams"), "the dashboard shows it as locked");
-  assert(!entry.alwaysPrivateSubcommands.includes("results") && !entry.alwaysPrivate, "the others can still be changed");
+  assert(entry.alwaysPrivateSubcommands.includes("exam-timetable"), "the dashboard shows it as locked");
+  assert(!entry.alwaysPrivateSubcommands.includes("grade-thresholds") && !entry.alwaysPrivate, "the others can still be changed");
 }
 
 async function testNothingStored() {
@@ -296,7 +296,7 @@ async function testAccess() {
       isAutocomplete: () => true,
       isStringSelectMenu: () => false,
       isButton: () => false,
-      options: { getSubcommand: () => "exams", getFocused: () => "" },
+      options: { getSubcommand: () => "exam-timetable", getFocused: () => "" },
       respond: async (list) => { choices = list; },
     });
     return choices;
@@ -309,7 +309,7 @@ async function testAccess() {
   }
   assert(!(await complete()).length, "and autocomplete");
 
-  configure({ ...ON, roles: { "study exams": ["mods"] } });
+  configure({ ...ON, roles: { "study exam-timetable": ["mods"] } });
   for (const reply of [await run(), await pick(menu, "June 2027"), await press(confirm, "Yes, that's my zone")]) {
     assert(reply.content.includes("do not have permission"), "losing the role stops all of them");
   }

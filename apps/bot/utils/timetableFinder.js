@@ -1,5 +1,5 @@
 /**
- * Messages for /study exams, shared by the command and its menus and buttons
+ * Messages for /study exam-timetable, shared by the command and its menus and buttons
  * (systems/study.js). Every step checks the feature switch and the withdrawn links
  * again.
  *
@@ -28,7 +28,7 @@ const {
 } = require("./studyReference");
 
 const TIMETABLE_FEATURE = "timetable";
-const TIMETABLE_SETTING_KEY = "study exams";
+const TIMETABLE_SETTING_KEY = "study exam-timetable";
 // Menus and buttons both start with this
 const TIMETABLE_PREFIX = "study:exams:";
 const CAMBRIDGE = "cambridge";
@@ -329,7 +329,7 @@ function answerCambridge({ series, zone, answer, notes = [] }, { userId, now }) 
   return buildCambridgeCard(series, chosen, links, context);
 }
 
-/** Answer /study exams. */
+/** Answer /study exam-timetable. */
 function lookupTimetable({ board, series: seriesText, userId, now = new Date() }) {
   if (!isStudyFeatureEnabled(TIMETABLE_FEATURE)) return buildDisabledMessage();
   if (board && board !== CAMBRIDGE) return buildOtherBoardMessage(board, { now });

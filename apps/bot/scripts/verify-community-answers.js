@@ -380,6 +380,7 @@ function testUrls() {
 const search = (query, props = {}) =>
   interact("command", {
     commandName: "resource",
+    mayBePublic: true,
     options: { getString: (name) => (name === "query" ? query : null) },
     ...props,
   });

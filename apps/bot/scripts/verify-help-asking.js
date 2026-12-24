@@ -171,10 +171,11 @@ async function testStillStuck() {
   reset();
   const search = await interact("command", {
     commandName: "resource",
+    mayBePublic: true,
     options: { getString: (name) => (name === "query" ? "9702 doppler" : null) },
   });
   const card = await press(search, "Still stuck");
-  assert(card.content.includes("Nothing from this search has been posted"), "nothing is shared by itself");
+  assert(card.content.includes("No question has been posted for you"), "nothing is shared by itself");
   const form = await press(card, "Ask a helper");
   assert(form.title === "Ask about Physics" && form.inputs.every((i) => !i.value), "the form starts empty");
   assert(!JSON.stringify(form.inputs).toLowerCase().includes("doppler"), "the search isn't in it");
@@ -184,6 +185,7 @@ async function testStillStuck() {
   configure({ enabled: false });
   const again = await interact("command", {
     commandName: "resource",
+    mayBePublic: true,
     options: { getString: (name) => (name === "query" ? "9702 doppler" : null) },
   });
   const old = await press(again, "Still stuck");
