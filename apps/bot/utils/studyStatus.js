@@ -10,7 +10,12 @@ const {
   StringSelectMenuBuilder,
 } = require("discord.js");
 const { truncate } = require("./definitions");
-const { STUDY_STATES, getStudySubjects, isStudyFeatureEnabled } = require("./studyPolicy");
+const {
+  STUDY_STATES,
+  checkStudyAccess,
+  getStudySubjects,
+  isStudyFeatureEnabled,
+} = require("./studyPolicy");
 const { getRule, listRuleIds, REGULATIONS_URL } = require("../systems/ruleSync");
 const { getModMailChannelId } = require("../systems/modmail");
 
@@ -20,6 +25,8 @@ const STATUS_MENU_PREFIX = "study:status:";
 const MAX_CHOICES = 25;
 const MAX_MENUS = 5;
 const RULE_EXCERPT = 400;
+// Keeps the longest lists of subjects within one embed
+const MAX_LISTED = 15;
 
 // Looked up by title because rule numbers move when the rules are edited.
 const EXAM_RULE_TITLE = "examination assistance";
@@ -54,8 +61,8 @@ function subjectName(subject) {
   );
 }
 
-function sortedSubjects(subjects = getStudySubjects()) {
-  return [...subjects].sort((a, b) => a.label.localeCompare(b.label));
+function sortedSubjects() {
+  return getStudySubjects().sort((a, b) => a.label.localeCompare(b.label));
 }
 
 /** Autocomplete choices by name, ID or syllabus code; prefix matches first. */
@@ -141,20 +148,75 @@ function buildStatusMessage(decision, client) {
   return { content: "", embeds: [embed], components: [buildLinkRow()] };
 }
 
-/**
- * Ask which subject to check. Offers `subjects` (e.g. those sharing the current
- * channel) or, if empty, every enabled subject over as many menus as needed.
- */
-function buildSubjectPicker({ userId, subjects = [], unknownInput = false }) {
-  const options = sortedSubjects(subjects.length ? subjects : undefined);
+function buildNoSubjectsMessage() {
+  return {
+    content: `🟡 No subjects are set up here yet, so I can't confirm any status. Server rules: <${REGULATIONS_URL}>`,
+    embeds: [],
+    components: [],
+  };
+}
 
-  if (options.length === 0) {
-    return {
-      content: `🟡 No subjects are set up here yet, so I can't confirm any status. Server rules: <${REGULATIONS_URL}>`,
-      embeds: [],
-      components: [],
-    };
+/** Status of every enabled subject, by name. */
+function checkAllSubjects(guild, now = new Date()) {
+  return Promise.all(
+    sortedSubjects().map((s) =>
+      checkStudyAccess({ feature: STATUS_FEATURE, subject: s.id, guild, now }),
+    ),
+  );
+}
+
+function listSubjects(decisions) {
+  const names = decisions.map((d) => `**${d.subject.label}**`);
+  const more = names.length - MAX_LISTED;
+  return names.slice(0, MAX_LISTED).join(", ") + (more > 0 ? ` and ${more} more` : "");
+}
+
+/** What is locked right now, for a member who didn't name a subject. */
+function buildOverviewMessage(decisions, client) {
+  if (!decisions.length) return buildNoSubjectsMessage();
+  const { restricted, unavailable, unrestricted } = STUDY_STATES;
+  const inState = (state) => decisions.filter((d) => d.state === state);
+  const locked = inState(restricted);
+  const unknown = inState(unavailable);
+  const hasClear = locked.length + unknown.length < decisions.length;
+
+  const [state, title] = locked.length
+    ? [restricted, "Locked right now"]
+    : unknown.length
+      ? [unavailable, "Can't confirm every subject right now"]
+      : [unrestricted, "Nothing is locked right now"];
+  const lines = [];
+  if (locked.length) {
+    lines.push(
+      `🔴 ${listSubjects(locked)}\nPlease don't post, ask for or hint at questions, answers or topics from these in any channel until the restriction is lifted.`,
+    );
   }
+  if (unknown.length === decisions.length) {
+    lines.push("🟡 I can't confirm any subject. Please treat them all as restricted.");
+  } else if (unknown.length) {
+    lines.push(`🟡 I can't confirm ${listSubjects(unknown)}. Please treat as restricted.`);
+  }
+  if (hasClear) {
+    const rest = lines.length ? "the other subjects" : "any subject";
+    lines.push(`🟢 No restriction is recorded for ${rest}. ${PRESENTATION[unrestricted].advice}`);
+  }
+
+  const checked = Math.floor(decisions[0].checkedAt.getTime() / 1000);
+  const embed = new EmbedBuilder()
+    .setColor(PRESENTATION[state].color)
+    .setTitle(title)
+    .setDescription(lines.join("\n\n"))
+    .addFields(
+      { name: "Questions?", value: modmailText(client) },
+      { name: "Last checked", value: `<t:${checked}:f> (<t:${checked}:R>)` },
+    );
+  return { content: "", embeds: [embed], components: [buildLinkRow()] };
+}
+
+/** Ask which subject was meant: every enabled one, over as many menus as needed. */
+function buildSubjectPicker(userId) {
+  const options = sortedSubjects();
+  if (options.length === 0) return buildNoSubjectsMessage();
 
   const menus = [];
   for (let i = 0; i < options.length && menus.length < MAX_MENUS; i += MAX_CHOICES) {
@@ -174,9 +236,8 @@ function buildSubjectPicker({ userId, subjects = [], unknownInput = false }) {
   }
 
   return {
-    content: unknownInput
-      ? "I couldn't match that to one subject, so I can't confirm its status. Which subject do you mean?"
-      : "Which subject do you want to check?",
+    content:
+      "I couldn't match that to one subject, so I can't confirm its status. Which subject do you mean?",
     embeds: [],
     components: menus,
   };
@@ -190,5 +251,7 @@ module.exports = {
   subjectChoices,
   buildDisabledMessage,
   buildStatusMessage,
+  buildOverviewMessage,
   buildSubjectPicker,
+  checkAllSubjects,
 };

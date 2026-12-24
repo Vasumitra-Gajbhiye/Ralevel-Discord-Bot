@@ -190,7 +190,7 @@ const pick = (subjectId, props = {}) =>
 function testRegistration() {
   const entries = loadCommandPayloads(path.join(__dirname, "..", "commands"));
   const counts = assertCommandLimits(entries.map((e) => e.payload));
-  assert(counts.chatInput === 99 && counts.message === 3, `99 slash + 3 message commands, got ${JSON.stringify(counts)}`);
+  assert(counts.chatInput === 100 && counts.message === 3, `100 slash + 3 message commands, got ${JSON.stringify(counts)}`);
   const names = entries.map((e) => e.name);
   assert(new Set(names).size === names.length, "no duplicate command names");
 
@@ -244,27 +244,39 @@ async function testOverlap() {
   assert(result(await status("physics", { locked: [PHYSICS_CHANNEL] })).embed.title.includes("Restricted"), "manual lock");
 }
 
-async function testChannelDefaults() {
+/** Without a subject it lists what is locked, whichever channel it's used in. */
+async function testOverview() {
   configure();
   stubPapers([]);
-  const title = async (channel) => result(await status(null, { channel })).embed?.title;
-  assert((await title({ id: PHYSICS_CHANNEL, isThread: () => false })).endsWith("Physics"), "uses the mapped channel");
-  assert(
-    (await title({ id: "1", parentId: PHYSICS_CHANNEL, isThread: () => true })).endsWith("Physics"),
-    "a thread uses its parent channel",
-  );
+  const clear = result(await status(null));
+  assert(clear.embed.title === "Nothing is locked right now", `all clear: ${clear.embed.title}`);
+  assert(clear.embed.description.includes("any time zone"), "an all-clear still warns about other zones");
+  assert(!clear.components.some((row) => row.components.some((c) => c.options)), "no subject is asked for");
 
   stubPapers([activePaper(PHYSICS_CHANNEL)]);
-  assert(result(await status("physics")).embed.title.includes("Restricted"), "asking from another channel is still restricted");
+  for (const channel of [{ id: PHYSICS_CHANNEL, isThread: () => false }, { id: GENERAL_CHANNEL, isThread: () => false }, null]) {
+    const locked = result(await status(null, { channel }));
+    assert(locked.embed.title === "Locked right now", "says something is locked");
+    assert(locked.embed.description.startsWith("🔴 **Physics**\n"), `names only what is locked: ${locked.embed.description}`);
+    assert(locked.embed.description.includes("🟢 No restriction is recorded for the other subjects"), "and that the rest is clear");
+  }
+  assert(paperQueries === 1, "one read covers every subject");
+  assert(!/exam (is|started|ends)|until <t:/i.test(JSON.stringify(result(await status(null)))), "no exam timing");
 
-  paperQueries = 0;
-  const shared = result(await status(null, { channel: { id: SHARED_CHANNEL, isThread: () => false } }));
-  const values = shared.components[0].components[0].options.map((o) => o.value);
-  assert(values.join() === "further-mathematics,mathematics", "a shared channel asks which of its subjects");
-  const general = result(await status(null));
-  assert(general.components[0].components[0].options.length === 3, "an unmapped channel offers every enabled subject");
-  assert(result(await status(null, { channel: null })).components.length === 1, "an uncached channel still offers a choice");
-  assert(paperQueries === 0, "asking for a subject doesn't query papers");
+  configure({ confirmed: "" });
+  const unsure = result(await status(null)).embed;
+  assert(unsure.title === "Locked right now" && unsure.description.includes("🟡 I can't confirm **Further Mathematics**, **Mathematics**"), "names what it can't confirm");
+  assert(!unsure.description.includes("🟢"), "without an all-clear");
+  stubPapers([]);
+  const unknown = result(await status(null)).embed;
+  assert(unknown.title.startsWith("Can't confirm") && unknown.description.includes("treat them all as restricted"), "unknown is not an all-clear");
+
+  configure({
+    subjects: Array.from({ length: 100 }, (_, i) => subject(`s-${i}`, `${i} ${"x".repeat(95)}`, [], PHYSICS_CHANNEL)),
+  });
+  stubPapers([activePaper(PHYSICS_CHANNEL)]);
+  const many = result(await status(null)).embed.description;
+  assert(many.length <= 4096 && many.includes("and 85 more"), "100 locked subjects fit");
 }
 
 async function testInvalidInput() {
@@ -282,7 +294,7 @@ async function testInvalidInput() {
   configure({
     subjects: Array.from({ length: 100 }, (_, i) => subject(`s-${i}`, `Subject ${String(i).padStart(3, "0")}`, [], GENERAL_CHANNEL)),
   });
-  const all = result(await status(null));
+  const all = result(await status("latin"));
   const menus = all.components.map((row) => row.components[0]);
   assert(menus.length === 4 && menus.every((m) => m.options.length === 25), "100 subjects fit in 4 menus of 25");
   assert(new Set(menus.map((m) => m.custom_id)).size === 4, "menu IDs are unique");
@@ -397,7 +409,7 @@ async function main() {
     testRegistration();
     await testStates();
     await testOverlap();
-    await testChannelDefaults();
+    await testOverview();
     await testInvalidInput();
     await testAccessAndVisibility();
     await testDisabled();

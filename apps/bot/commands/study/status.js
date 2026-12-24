@@ -3,14 +3,15 @@ const {
   checkStudyAccess,
   findStudySubject,
   isStudyFeatureEnabled,
-  subjectsForChannel,
 } = require("../../utils/studyPolicy");
 const {
   STATUS_FEATURE,
   STATUS_SETTING_KEY,
   buildDisabledMessage,
+  buildOverviewMessage,
   buildStatusMessage,
   buildSubjectPicker,
+  checkAllSubjects,
   subjectChoices,
 } = require("../../utils/studyStatus");
 
@@ -18,11 +19,11 @@ module.exports = {
   subcommand: (sub) =>
     sub
       .setName("status")
-      .setDescription("Check whether a subject can be discussed right now")
+      .setDescription("See which subjects are locked right now")
       .addStringOption((opt) =>
         opt
           .setName("subject")
-          .setDescription("Subject to check (default: this channel's subject)")
+          .setDescription("Only check this subject. Leave it out to see every locked one")
           .setMaxLength(100)
           .setAutocomplete(true),
       ),
@@ -46,21 +47,15 @@ module.exports = {
     }
 
     const typed = interaction.options.getString("subject");
-    const here = typed ? [] : subjectsForChannel(interaction.channel);
-    const subject = typed
-      ? findStudySubject(typed)
-      : here.length === 1
-        ? here[0]
-        : null;
-
-    if (!subject) {
+    if (!typed) {
       return interaction.editReply(
-        buildSubjectPicker({
-          userId: interaction.user.id,
-          subjects: here,
-          unknownInput: Boolean(typed),
-        }),
+        buildOverviewMessage(await checkAllSubjects(interaction.guild), interaction.client),
       );
+    }
+
+    const subject = findStudySubject(typed);
+    if (!subject) {
+      return interaction.editReply(buildSubjectPicker(interaction.user.id));
     }
 
     const decision = await checkStudyAccess({
