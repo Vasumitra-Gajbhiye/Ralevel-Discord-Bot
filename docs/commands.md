@@ -899,20 +899,20 @@ Give Rep never reads the message text, so the `/privacy message-content` opt-out
 
 | Subcommand | File | Description |
 |---|---|---|
-| `/study status` | `status.js` | Check whether a subject can be discussed right now. Private by default |
+| `/study status` | `status.js` | List the subjects that are locked right now, or check one. Private by default |
 | `/study table` | `table.js` | Link to the interactive RSC periodic table. Private by default |
 | `/study element` | `element.js` | Look up one of the 118 elements. Private by default |
 | `/study formula` | `formula.js` | Look up a formula, its symbols, units and source. Private by default |
-| `/study results` | `results.js` | Find official grade thresholds, grade boundaries or the UMS converter. Private by default |
-| `/study exams` | `exams.js` | Find the official exam timetable for a board and zone. Always private, whatever the dashboard says |
+| `/study grade-thresholds` | `grade-thresholds.js` | Find official grade thresholds, grade boundaries or the UMS converter. Private by default |
+| `/study exam-timetable` | `exam-timetable.js` | Find the official exam timetable for a board and zone. Always private, whatever the dashboard says |
 | `/study reminders` | `reminders.js` | Get a DM before an exam, at a time the member enters. Always private, whatever the dashboard says |
 
 **Off by default.** Turn on **Discussion status**, **Reference cards**, **Results guide**, **Timetable finder** and **Exam reminders** under **Settings → Study tools**. Until then the commands reply that the feature isn't on. Menus belong to the member who ran the command and keep working after a bot restart.
 
 #### `/study status`
 
-- **`subject`** (optional, autocomplete by name or syllabus code) — defaults to the subject mapped to the current channel. Threads and forum posts use their parent channel. If the channel has no subject or several, or the input matches nothing, a menu asks which one.
-- The answer is one of:
+- **`subject`** (optional, autocomplete by name or syllabus code) — leave it out to list every locked subject, any the bot can't confirm, and whether the rest are clear, whichever channel it's used in. If the input matches nothing, a menu asks which subject was meant.
+- With a subject, the answer is one of:
 
 | Result | Meaning |
 |---|---|
@@ -944,7 +944,7 @@ See [Study restrictions](systems.md#17-study-restrictions) for how the result is
 
 See [Reference cards](systems.md#18-reference-cards) for sources and how to review cards.
 
-#### `/study results`
+#### `/study grade-thresholds`
 
 - **`subject`** (required, autocomplete) — a name or code: `Physics`, `9702`, `YPH11`, `9PH0`.
 - **`qualification`** (optional) — Cambridge International AS & A Level, Pearson Edexcel International A Level, or a UK A Level from AQA, OCR or Pearson Edexcel.
@@ -955,11 +955,11 @@ Anything missing or unclear opens a menu. `physics` alone asks which board, beca
 
 | Example | Result |
 |---|---|
-| `/study results subject:9702 series:June 2026 papers:11 21 31 41 51` | Cambridge's threshold document for Physics, and which row to read |
+| `/study grade-thresholds subject:9702 series:June 2026 papers:11 21 31 41 51` | Cambridge's threshold document for Physics, and which row to read |
 | The same without `papers` | The document, and a menu of the combinations in it |
 | `papers:11 22 31 41 51` | Says that isn't a combination in the document |
-| `/study results subject:9700 series:June 2023` | Cambridge's page for that series, because there is no exact document yet |
-| `/study results subject:YPH11 series:June 2026` | Pearson's raw mark and UMS converter, and the grade boundaries |
+| `/study grade-thresholds subject:9700 series:June 2023` | Cambridge's page for that series, because there is no exact document yet |
+| `/study grade-thresholds subject:YPH11 series:June 2026` | Pearson's raw mark and UMS converter, and the grade boundaries |
 | `series:June 2027` | Says the series isn't over |
 
 - Every card names the board, says it's a past series, explains the terms and shows when the link was checked.
@@ -968,7 +968,7 @@ Anything missing or unclear opens a menu. `physics` alone asks which board, beca
 
 See [Results guide](systems.md#23-results-guide) for the sources and how to add a series.
 
-#### `/study exams`
+#### `/study exam-timetable`
 
 - **`board`** (optional) — Cambridge International (default), Pearson Edexcel, AQA, OCR or another board.
 - **`series`** (optional, autocomplete) — Cambridge only, e.g. `June 2027`.
@@ -1009,7 +1009,7 @@ See [Exam reminders](systems.md#25-exam-reminders).
 | **File** | `commands/study/resource.js` |
 | **Description** | Find study links, released past papers and mark schemes |
 | **Discord permissions** | None |
-| **Role access** | Public by default. Replies are always private, whatever the dashboard says |
+| **Role access** | Public by default. Everyone sees the reply, unless the dashboard makes it private |
 | **Dependencies** | `utils/resourceFinder.js`, `utils/resourceSearch.js`, `packages/shared/src/cambridgePapers.js`, `utils/resourceStats.js`, `systems/study.js` (menus and buttons) |
 
 **Off by default.** Turn on **Resource finder** under **Settings → Study tools**. Covers Cambridge Chemistry 9701, Physics 9702 and Economics 9708.
@@ -1024,7 +1024,8 @@ See [Exam reminders](systems.md#25-exam-reminders).
 | `/resource query:9702 2.1 practice` | Says there is no checked practice for the topic, then shows its notes |
 | `/resource query:P1` | Asks which course, then which paper |
 | `/resource query:9702/21 mj24 ms` | The mark scheme for component 21, May/June 2024, with the matching question paper |
-| `/resource query:9702/21 mj22 ms` | Says there is no checked link, then offers **Browse archive** |
+| `/resource query:9702/21 mj22 ms` | No checked link, so the paper and mark scheme on Best Exam Help, as in [`/past-paper`](#past-paper). If that has none either, **Browse archive** |
+| `/resource query:9709/12 mj23` | Another Cambridge subject: also from Best Exam Help |
 | `/resource query:9702 kinematics` | The topic page, with a [reviewed community answer](systems.md#22-community-answers) on the topic next to it if one is published |
 | `/resource query:physics wph11 june 2023 ms` | Says only Cambridge is covered. Pearson codes (`WPH11`, `9PH0`), OCR codes (`H556`) and "International A Level" are never read as Cambridge |
 | `/resource query:9708 paper 2` | Asks for the variant, series and year, and lists the papers that fit |
@@ -1036,6 +1037,26 @@ See [Exam reminders](systems.md#25-exam-reminders).
 See [Resource finder](systems.md#19-resource-finder) for where links come from and how to withdraw one.
 
 ---
+
+### `/past-paper`
+
+| | |
+|---|---|
+| **File** | `commands/study/past-paper.js` |
+| **Description** | Get a Cambridge past paper and its mark scheme |
+| **Discord permissions** | None |
+| **Role access** | Public by default. Everyone sees the reply, unless the dashboard makes it private |
+| **Dependencies** | `utils/pastPapers.js`, `packages/shared/src/bestExamHelp.js`, `systems/study.js` (menu) |
+
+Uses the **Resource finder** switch under **Settings → Study tools**. Covers 20 A Level, 35 IGCSE and 18 IGCSE (9-1) subjects from 2010 on. The files are on [Best Exam Help](https://bestexamhelp.com), and every card says so.
+
+- **`subject`** (required, autocomplete) — a name or code. A plain name such as `physics` is the A Level.
+- **`year`** and **`series`** (required) — February/March, May/June or October/November.
+- **`paper`** (optional) — `21` for one paper, `2` to choose from its variants. Left out, a menu lists every paper of that series.
+
+The card has buttons for the question paper, the mark scheme, the insert if there is one, and the page with all files. A series that isn't over gets no link. A subject's papers are hidden while it's restricted or can't be confirmed, and IGCSE papers follow the A Level subject of the same name.
+
+See [Past papers](systems.md#19b-past-papers).
 
 ## Task
 

@@ -12,7 +12,7 @@
 - [ ] **Developer** tests in a separate guild with fake users, fake tickets and a local fixture catalogue. Agree on an off switch per feature and per subject before inviting students.
 - [ ] **Moderator lead** posts a short invitation in the pilot channels when approved. Suggested wording follows.
 
-> Looking for practice or stuck on a question? Try `/resource` with your subject code and topic. Results are private until you choose to share. If the suggestions miss, tap **Still stuck** to ask a helper. Please leave out names, candidate details and anything from an ongoing exam.
+> Looking for practice or stuck on a question? Try `/resource` with your subject code and topic. If the suggestions miss, tap **Still stuck** to ask a helper. Please leave out names, candidate details and anything from an ongoing exam.
 
 ## Build in small releases
 

@@ -28,11 +28,12 @@ All systems are initialized from `index.js`. There is no separate `events/` or `
 | Moderator DMs | `systems/modDm.js` | Called by router + `/dm` / `/close-dm` + buttons | MongoDB |
 | Definitions | `systems/definitions.js`, `utils/definitions.js`, `utils/definitionActions.js` | `/define` family + buttons/modals | MongoDB |
 | Resource finder | `systems/study.js`, `utils/resourceFinder.js`, `utils/resourceSearch.js`, `packages/shared/src/cambridgePapers.js` | `/resource` + menus/buttons | Checked-in catalogue, MongoDB totals |
+| Past papers | `systems/study.js`, `utils/pastPapers.js`, `packages/shared/src/bestExamHelp.js` | `/past-paper` + menu | In-memory cache, bestexamhelp.com |
 | Private reports | `systems/reports.js`, `systems/reportNotices.js`, `utils/privateReports.js`, `packages/db/src/reportCases.js` | **Report privately** + menus/buttons, 20s interval, dashboard | MongoDB |
 | Help queue | `systems/helpQueue.js`, `utils/help*.js`, `packages/db/src/helpQuestions.js` | `/helper`, **Mark solved**, buttons/forms, called by router, 60s interval | MongoDB |
 | Community answers | `systems/communityAnswers.js`, `utils/answer*.js`, `utils/publishedAnswers.js`, `utils/topicGaps.js`, `packages/db/src/communityAnswers.js` | **Reviewed answers** in the help queue, `/resource`, dashboard | MongoDB |
-| Results guide | `systems/study.js`, `utils/resultsGuide.js`, `packages/shared/src/officialLinks.js`, `resultsSubjects.js`, `cambridgeThresholds.js` | `/study results` + menus | Checked-in links |
-| Timetable finder | `systems/study.js`, `utils/timetableFinder.js`, `packages/shared/src/officialLinks.js` | `/study exams` + menus/buttons | Checked-in links |
+| Results guide | `systems/study.js`, `utils/resultsGuide.js`, `packages/shared/src/officialLinks.js`, `resultsSubjects.js`, `cambridgeThresholds.js` | `/study grade-thresholds` + menus | Checked-in links |
+| Timetable finder | `systems/study.js`, `utils/timetableFinder.js`, `packages/shared/src/officialLinks.js` | `/study exam-timetable` + menus/buttons | Checked-in links |
 | Exam reminders | `systems/examReminders.js`, `utils/reminder*.js`, `packages/db/src/examReminders.js` | `/study reminders` + form/menus/buttons, 30s interval, member leave | MongoDB |
 | Channel directory | `systems/channelDirectory.js` | `ready` + channel create/update/delete (debounced 5s) | MongoDB |
 
@@ -634,6 +635,8 @@ Call it again for every autocomplete, button, modal and delayed action. Pass the
 - **Schedule is complete up to and including** — the date (UTC) up to which every exam is entered in Exam locking. This is how staff confirm there is nothing missing, including between exam series. Without a current date, subjects with no active lock show as "can't confirm". At most one year ahead.
 - **Saving from an old tab** — each save raises GuildConfig `studyRevision`, and a save based on an older revision is refused with a 409. The page keeps the unsaved edits; **Discard** loads the latest settings. Other settings pages don't have this check.
 
+Without a subject, `/study status` checks every enabled subject with one read of the papers and lists the restricted ones.
+
 **To enable `/study status`:**
 
 1. Map each subject to its channels in **Settings → Exam subjects**
@@ -695,7 +698,7 @@ When Cambridge publishes a new syllabus, add it to `STUDY_SOURCES` and update `v
 
 **Files:** `utils/resourceFinder.js` (lookups and messages), `utils/resourceSearch.js` (matching), `packages/shared/src/cambridgePapers.js` (paper references), `utils/resourceStats.js` (totals), `systems/study.js` (menus and buttons), and the links in `packages/shared/src/resourceCatalogue.js`
 
-**Purpose:** `/resource` answers with a link someone has opened and read, or says it has none. Searching never calls another website or an AI service.
+**Purpose:** `/resource` answers with a link someone has opened and read, or says it has none. Searching never calls an AI service. The only website it calls is Best Exam Help, for papers that aren't in the catalogue.
 
 **Order of matching:** explicit course and level, exact topic number, exact title, alias, then words. Two equally good courses ask instead of guessing.
 
@@ -716,7 +719,7 @@ When Cambridge publishes a new syllabus, add it to `STUDY_SOURCES` and update `v
 | Chemistry 9701 | Community notes and worksheets, official pages, RSC periodic table, 5 paper pairs |
 | Economics 9708 | Community notes and worksheets, official pages, 4 paper pairs |
 
-**Papers and mark schemes:** the 14 pairs are June 2024 documents on Cambridge's public site. Each cover was read to confirm the syllabus, component, series and year. A pair is only shown when all of those agree. Everything else falls back to **Browse archive**. The bot never builds a paper URL from a pattern, and refuses a series that isn't over.
+**Papers and mark schemes:** the 14 pairs are June 2024 documents on Cambridge's public site. Each cover was read to confirm the syllabus, component, series and year. A pair is only shown when all of those agree. Everything else is looked up under [Past papers](#19b-past-papers), then falls back to **Browse archive**. A series that isn't over is refused.
 
 **Community answers:** published ones come from MongoDB and are searched together with the catalogue. A topic's own page always comes first. If they can't be read, only the catalogue is used. See [Community answers](#22-community-answers).
 
@@ -764,6 +767,29 @@ Only published, public pages with real content should be included, and IDs must 
 **Totals** (`resourcestats`): one record per month and course with counts of searches, requests for details, misses, **Helpful** and **Still stuck**. Member IDs, search text and links are never stored. Shown under **Study link searches** in Study tools.
 
 **Verification:** `npm run verify:resources` (offline)
+
+---
+
+## 19b. Past papers
+
+**Files:** `utils/pastPapers.js` (lookups and messages), `packages/shared/src/bestExamHelp.js` (subjects and addresses), `systems/study.js` (menu)
+
+**Purpose:** `/past-paper`, and `/resource` for papers without a checked link, give the question paper and mark scheme on [Best Exam Help](https://bestexamhelp.com).
+
+**How it finds a paper:** every sitting has a page, such as `…/physics-9702/2024/summer.php`, that lists its papers. The bot reads that page, so it only offers papers that exist, and builds the PDF address from it: `…/physics-9702/2024/9702_s24_qp_21.pdf`. Before a card is sent it checks that each PDF is there. Only the subject, year and series are in these requests, nothing about the member.
+
+- A sitting is remembered for 6 hours, or 10 minutes when it has nothing. Requests stop after 5 seconds.
+- If the site doesn't answer, an exact paper still gets its links, marked as unchecked.
+- The files aren't Cambridge's own copies and nobody here has read them. Cards say who hosts them.
+- A series that isn't over is refused before the site is asked.
+
+**Restrictions:** the same as `/resource`. An IGCSE subject follows the server's subject with its code or name, or the A Level of the same name. If the server has none of these, it can't be locked here and its papers are shown. An A Level that isn't in **Settings → Exam subjects** can't be confirmed, so its papers are hidden.
+
+**To enable or disable:** **Resource finder** in **Settings → Study tools**. Withdrawing single links there doesn't apply to these papers.
+
+**If the site changes its addresses:** `node scripts/verify-past-paper.js --live` in `apps/bot` looks for one paper of every subject. Fix `bestExamHelp.js`.
+
+**Verification:** `npm run verify:past-paper` (offline)
 
 ---
 
@@ -980,7 +1006,7 @@ The address must start with exactly `https://ralevel.com/`. The dashboard opens 
 
 **Files:** `utils/resultsGuide.js` (lookups and messages), `systems/study.js` (menus), and in `packages/shared/src`: `officialLinks.js` (the links), `resultsSubjects.js` (qualifications, subjects and series), `cambridgeThresholds.js` (Cambridge documents and their paper combinations)
 
-**Purpose:** `/study results` shows where a board publishes its thresholds and how to read them. It holds no thresholds or marks, predicts nothing and never opens a website while answering.
+**Purpose:** `/study grade-thresholds` shows where a board publishes its thresholds and how to read them. It holds no thresholds or marks, predicts nothing and never opens a website while answering.
 
 **Coverage** (56 links, all opened signed out and read on 2026-12-22):
 
@@ -1025,7 +1051,7 @@ WJEC, Eduqas and CCEA are left out: no results page of theirs could be opened an
 
 **Files:** `utils/timetableFinder.js` (steps and messages), `systems/study.js` (menus and buttons), `packages/shared/src/officialLinks.js` (the links)
 
-**Purpose:** `/study exams` helps a student open the right official timetable. It shows no dates and works none out. The bot's own exam locks, the research CSV and Discord profiles are never used.
+**Purpose:** `/study exam-timetable` helps a student open the right official timetable. It shows no dates and works none out. The bot's own exam locks, the research CSV and Discord profiles are never used.
 
 **Links** (16, all opened signed out and read on 2026-12-22):
 
