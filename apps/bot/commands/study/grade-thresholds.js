@@ -10,7 +10,7 @@ const { canUseCommand } = require("../../utils/studyPolicy");
 module.exports = {
   subcommand: (sub) =>
     sub
-      .setName("results")
+      .setName("grade-thresholds")
       .setDescription("Find official grade thresholds or the raw mark and UMS converter")
       .addStringOption((opt) =>
         opt

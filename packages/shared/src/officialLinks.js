@@ -1,5 +1,5 @@
 /**
- * Exam board pages that /study results and /study exams link to. A checked-in
+ * Exam board pages that /study grade-thresholds and /study exam-timetable link to. A checked-in
  * snapshot: the bot never fetches these pages, it only gives out the links.
  *
  * Only add a link after opening it signed out and reading the page. Take the

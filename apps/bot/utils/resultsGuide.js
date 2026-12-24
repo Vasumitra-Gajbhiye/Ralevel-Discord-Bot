@@ -1,5 +1,5 @@
 /**
- * Lookups and messages for /study results, shared by the command and its menus
+ * Lookups and messages for /study grade-thresholds, shared by the command and its menus
  * (systems/study.js). Every lookup checks the feature switch, the withdrawn links
  * and the subject's restrictions again.
  *
@@ -39,7 +39,7 @@ const {
 } = require("./studyReference");
 
 const RESULTS_FEATURE = "results";
-const RESULTS_SETTING_KEY = "study results";
+const RESULTS_SETTING_KEY = "study grade-thresholds";
 const RESULTS_MENU_PREFIX = "study:results:";
 const MAX_PAPERS = 8;
 
@@ -481,7 +481,7 @@ async function answerChoice(choice, { userId, guild, now, notes = [], year }) {
   return buildCard(choice, { userId, now, notes });
 }
 
-/** Answer /study results: a subject from autocomplete, or whatever was typed. */
+/** Answer /study grade-thresholds: a subject from autocomplete, or whatever was typed. */
 async function lookupResults({
   subject: text,
   qualification = null,

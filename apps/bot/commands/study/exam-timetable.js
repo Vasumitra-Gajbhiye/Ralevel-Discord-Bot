@@ -11,7 +11,7 @@ module.exports = {
   alwaysPrivate: true,
   subcommand: (sub) =>
     sub
-      .setName("exams")
+      .setName("exam-timetable")
       .setDescription("Find the official exam timetable for your board and zone")
       .addStringOption((opt) =>
         opt

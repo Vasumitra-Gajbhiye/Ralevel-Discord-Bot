@@ -1,5 +1,5 @@
 /**
- * The qualifications and subjects /study results knows, kept apart so one board's
+ * The qualifications and subjects /study grade-thresholds knows, kept apart so one board's
  * papers never get another board's rules. Subject lists come from the boards' own
  * June 2026 documents (see officialLinks.js); Cambridge's from cambridgeSyllabuses.js.
  *

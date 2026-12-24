@@ -1,5 +1,5 @@
 /**
- * Cambridge's grade threshold documents for the subjects /study results links to
+ * Cambridge's grade threshold documents for the subjects /study grade-thresholds links to
  * directly, and the paper combinations each one has a row for. No thresholds or
  * marks are kept here: students read those in the document.
  *

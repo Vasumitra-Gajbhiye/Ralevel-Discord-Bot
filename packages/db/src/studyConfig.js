@@ -16,7 +16,7 @@ const STUDY_FEATURES = [
     id: "status",
     label: "Discussion status",
     description:
-      "/study status: whether a subject can be discussed right now, with the matching server rule.",
+      "/study status: which subjects are locked right now, or whether one can be discussed.",
     available: true,
   },
   {
@@ -30,7 +30,7 @@ const STUDY_FEATURES = [
     id: "resources",
     label: "Resource finder",
     description:
-      "/resource: links to notes, practice, flashcards, syllabuses, released papers and mark schemes.",
+      "/resource: links to notes, practice, flashcards, syllabuses, released papers and mark schemes. /past-paper: Cambridge papers and mark schemes on Best Exam Help.",
     available: true,
   },
   {
@@ -65,14 +65,14 @@ const STUDY_FEATURES = [
     id: "results",
     label: "Results guide",
     description:
-      "/study results: official grade thresholds and mark converters for a subject and series.",
+      "/study grade-thresholds: official grade thresholds and mark converters for a subject and series.",
     available: true,
   },
   {
     id: "timetable",
     label: "Timetable finder",
     description:
-      "/study exams: which official exam timetable to open, by board, series and zone. Always private.",
+      "/study exam-timetable: which official exam timetable to open, by board, series and zone. Always private.",
     available: true,
   },
   {
