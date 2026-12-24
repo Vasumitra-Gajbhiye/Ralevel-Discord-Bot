@@ -49,6 +49,10 @@
       "types": "./src/commandMetadataOverrides.d.ts",
       "default": "./src/commandMetadataOverrides.js"
     },
+    "./bestExamHelp": {
+      "types": "./src/bestExamHelp.d.ts",
+      "default": "./src/bestExamHelp.js"
+    },
     "./cambridgeSyllabuses": {
       "types": "./src/cambridgeSyllabuses.d.ts",
       "default": "./src/cambridgeSyllabuses.js"
