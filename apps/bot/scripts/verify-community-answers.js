@@ -437,7 +437,9 @@ async function testResource() {
   for (const view of [await search("zorbles"), await search("answer-1"), await press({ ...card, id: "lock" }, "Helpful")]) {
     assert(!shows(view), "restricted subjects stay hidden");
   }
-  assert(!(await suggest("zorbles")).length, "in autocomplete too");
+  const hidden = await suggest("zorbles");
+  assert(hidden.length === 1 && hidden[0].name.startsWith("🔴") && hidden[0].value === "9702", "autocomplete only says it's locked");
+  assert(!/zorble|answer-1/i.test(JSON.stringify(hidden)), "without naming the answer");
   setExams([]);
 
   configure(on({ answers: false }));
