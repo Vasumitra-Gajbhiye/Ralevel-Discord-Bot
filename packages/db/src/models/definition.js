@@ -50,7 +50,8 @@ const DefinitionSchema = new mongoose.Schema(
     chapter: { type: String, default: "" },
     topic: { type: String, default: "" },
 
-    authorId: { type: String, required: true, index: true },
+    // "" once the author deleted their data (definitionCredits.js)
+    authorId: { type: String, default: "", index: true },
     authorTag: { type: String, default: "" },
 
     // People whose improvements were applied (never includes the author)

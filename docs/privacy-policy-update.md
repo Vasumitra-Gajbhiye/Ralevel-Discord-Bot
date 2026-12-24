@@ -1,9 +1,10 @@
 # Privacy policy update (draft)
 
-Draft wording for the [live bot privacy policy](https://ralevel.com/legal/ralevel-bot/privacy-policy), last updated November 2, 2026. It covers private reports, help questions, suggested answers and exam reminders.
+Draft wording for the [live bot privacy policy](https://ralevel.com/legal/ralevel-bot/privacy-policy), last updated November 2, 2026. It covers private reports, help questions, suggested answers, exam reminders, activity records and glossary definitions.
 
 - **This is a draft.** No lawyer or subject expert has reviewed or approved it, and nothing on the website has changed.
-- It was checked against the live page and the code on main (`dc9e765`) on December 22, 2026. Production settings and data weren't checked.
+- It was checked against the live page and the code on December 22, 2026. Production settings and data weren't checked. It describes the bot with the removal of names from glossary definitions, so publish it after that change is live.
+- `/privacy status` and `/privacy delete-my-data` say the same as this draft.
 - `npm run verify:privacy-policy` in `apps/bot` checks the retention periods in the draft wording against the code. If it fails after a change, this draft and the published policy both need updating.
 
 ## Live sentences that are wrong
@@ -15,7 +16,7 @@ Draft wording for the [live bot privacy policy](https://ralevel.com/legal/raleve
 
 ## Live sentences that are incomplete
 
-These are still true, but a reader would miss the new features.
+These are still true, but a reader would miss the new features, activity records and glossary definitions.
 
 | Section | Live sentence | What's missing |
 |---|---|---|
@@ -44,6 +45,8 @@ Change the "Last updated" date when you publish it. Text in *italics* says where
 - **Suggested answers:** if you suggest an answer as a helper, the text you wrote, its topic and your user ID. If the idea came from a Reddit post, also the subreddit and post ID.
 - **Exam reminders:** if you turn one on, your user ID, the exam date and time you entered, your time zone, the subject if you chose one, your reminder choices and whether the last message reached you.
 - **Staff reviews:** the dashboard account ID, name and email of staff who handle reports or suggested answers, with what they did, when and why.
+- **Activity records:** how many messages you sent, and the XP for them, each time the Bot updates XP (every minute or two while you are active). They don't say where you wrote or what.
+- **Glossary definitions:** if you write or suggest one with /definition, the text, your user ID and your Discord name.
 
 *Add to the end of "Message content":*
 
@@ -67,6 +70,8 @@ In help question threads, the Bot also checks who wrote a message and when, to s
 - **Help questions:** the record is kept while the question is open, then deleted 30 days after the question is solved or closed. If the Bot has locked the thread because of an exam, the record is kept until the thread is unlocked. It is then deleted on its original date, or soon after the unlock if that date has passed. The thread stays in Discord.
 - **Suggested answers:** kept while they are being reviewed, approved or published, then deleted 90 days after they are rejected or withdrawn. If staff send a withdrawn answer for review again, it is kept again.
 - **Exam reminders:** deleted as soon as you cancel them, otherwise 1 day after the start time you entered. Messages the Bot has already sent you stay in Discord.
+- **Activity records:** kept with no end date, until you use /privacy delete-my-data or ask us to delete them.
+- **Glossary definitions:** the definition is kept until staff remove it, and suggestions are kept as a record of the review. Your user ID and name stay on them until you use /privacy delete-my-data.
 - **Monthly totals:** we count help questions and resource searches by month and by subject or topic. These totals contain no user IDs, questions or search text, and have no end date.
 
 Records are deleted automatically in the background, so one can stay slightly longer than stated here.
@@ -82,6 +87,7 @@ Records are deleted automatically in the background, so one can stay slightly lo
 - **Private reports:** only staff with report access can review them. They see a link to the message, its author's ID, the reasons, how many people reported it and staff notes. They are not shown who reported it, and the person who wrote the message isn't told. A notice with the reason and the link may also be posted in a staff channel, where it stays.
 - **Help questions:** your question and your name are visible to everyone who can see the channel. Helpers and staff also have a list of open questions.
 - **Suggested answers:** only staff with answer access can review them. They see the text, but not who suggested it. Approved answers can be published on ralevel.com without your name.
+- **Glossary definitions:** the names of the people who wrote or improved a definition are shown with it.
 - **Exam reminders:** only you see them, in your private list and your direct messages. The staff dashboard doesn't show them.
 
 The people who run the Bot's database can technically access everything stored in it, including who sent a report.
@@ -90,30 +96,19 @@ The people who run the Bot's database can technically access everything stored i
 
 *Replace "/privacy delete-my-data":*
 
-- **/privacy delete-my-data:** immediately deletes your XP, message count, reputation, poll votes and exam reminders. It also does the following:
+- **/privacy delete-my-data:** immediately deletes your XP, message count, activity records, reputation, poll votes and exam reminders. It also does the following:
   - **Private reports you sent:** removes your user ID. The report, its reasons and the number of people who reported the message stay.
   - **Help questions:** deletes the records of questions you asked, and removes your user ID from questions you took or closed. If the Bot has locked a question's thread because of an exam, your user ID is removed at once and the rest of the record when the thread is unlocked.
   - **Answers you suggested:** deletes the ones that were never approved, and removes your user ID from the others. Their text stays, including on ralevel.com.
+  - **Glossary definitions you wrote or suggested:** removes your user ID and name. The definitions stay.
 
-  It does not remove threads or messages in Discord, reports about your messages, moderation records, modmail tickets, confessions, or certificate details (see Data retention).
+  It does not remove threads or messages in Discord, reports about your messages, moderation records, modmail tickets, confessions, certificate details, or your name on glossary suggestions you reviewed as staff (see Data retention).
 
 *Add after it:*
 
 - **/study reminders:** lets you see, change, pause or cancel your exam reminders.
 
 <!-- policy:end -->
-
-## What the bot itself says
-
-The bot's own text promises more than the code does in these places. The draft above doesn't repeat them, and this change doesn't fix them.
-
-| Where | Says | What the code does |
-|---|---|---|
-| `/privacy status`, `REMINDERS_NOTE` in `apps/bot/commands/utility/privacy.js` | Reminders are deleted "as soon as you cancel one or leave the server" | Only if the bot sees the member leave and the deletion works. Otherwise at a later check (`utils/reminderLeavers.js`) |
-| `/privacy status`, `HELP_NOTE` in the same file | Help questions are "Deleted 30 days after a question is solved or closed" | Not while the bot has the thread locked |
-| `/privacy status` and `/privacy delete-my-data`, same file | Deleting removes "the records of your help questions" | For a locked thread, only the member's ID goes at once |
-| [Exam reminders](systems.md#25-exam-reminders), Privacy | "Deleted … when the member leaves" | The same as the first row. **Members who leave** just above it is right |
-| [`/privacy`](commands.md#privacy), `delete-my-data` | Deletes "records of help questions they asked" | The same as the third row |
 
 ## Checked, no wording needed
 
@@ -123,6 +118,5 @@ The bot's own text promises more than the code does in these places. The draft a
 ## For the owner to decide
 
 1. **Which features are on?** Each one is off until it's turned on in **Settings → Study tools**. Leave out what members can't use yet, or publish the wording before turning it on.
-2. **Backups and logs:** the code can't show whether MongoDB Atlas keeps backups or how long the host keeps logs. Deleted data could remain in a backup for a while, and each `/privacy delete-my-data` writes the member's ID to the log.
-3. **Activity records:** `XpFlushGrant` saves how many messages each member sent in each 90-second period in which they were active. These records have no end date and only `/privacy delete-my-data` removes them. The live policy only mentions message counts.
-4. **Glossary definitions:** `/definition` stores the user ID and Discord name of whoever wrote or suggested one. The live policy and `/privacy status` don't mention it, and `/privacy delete-my-data` doesn't remove it.
+2. **Backups:** the owner says MongoDB keeps none (December 22, 2026). If the team starts making its own, deleted data stays in them until they are replaced. Decide how long to keep them and add a sentence to the policy first.
+3. **Logs:** it isn't known how long Coolify keeps the bot's logs. Each `/privacy delete-my-data` writes the member's ID to the log.

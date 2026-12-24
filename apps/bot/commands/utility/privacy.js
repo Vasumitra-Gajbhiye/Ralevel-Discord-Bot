@@ -29,12 +29,15 @@ const OPT_OUT_SCOPE =
 // it must never say whether this member has sent a report.
 const REPORTS_NOTE = `If you've used **Report privately**, your ID is kept with the report so it's counted once. Moderators aren't shown it, and it's deleted ${REPORT_RETENTION_DAYS} days after the case closes.`;
 
-const HELP_NOTE = `Questions you asked with **/helper** or took as a helper: IDs, status and times, never the text. Deleted ${HELP_RETENTION_DAYS} days after a question is solved or closed.`;
+const HELP_NOTE = `Questions you asked with **/helper** or took as a helper: IDs, status and times, never the text. Deleted ${HELP_RETENTION_DAYS} days after a question is solved or closed, or once an exam lock on its thread ends if that's later.`;
 
 const ANSWERS_NOTE = `Reviewed answers you suggested as a helper: the text and your ID, which reviewers aren't shown. Rejected and withdrawn ones are deleted after ${ANSWER_RETENTION_DAYS} days.`;
 
 const REMINDERS_NOTE =
-  "Exam reminders you turned on with **/study reminders**: your ID, exam time, time zone, subject, choices and how the last DM went. Deleted a day after the exam, or as soon as you cancel one or leave the server.";
+  "Exam reminders you turned on with **/study reminders**: your ID, exam time, time zone, subject, choices and how the last DM went. Deleted a day after the exam, or as soon as you cancel one. If you leave the server, they're deleted when the bot sees that you've left, which can take longer if it was offline.";
+
+const DEFINITIONS_NOTE =
+  "Glossary definitions you wrote or suggested with **/definition**: the text, your ID and your Discord name.";
 
 const NOT_DELETED =
   "Moderation records (warnings, notes, timeouts, bans, reports about your messages), modmail tickets, confessions, " +
@@ -67,10 +70,17 @@ async function handleStatus(interaction) {
         name: "What the bot stores about you",
         value: [
           `• XP: **${data.xp}** (messages counted: **${data.messages}**)`,
+          "• How many messages you sent between XP updates, about every 90 seconds (kept until you delete your data)",
           `• Reputation: **${data.rep}**`,
           "• Which messages you gave or received rep for (kept 30 days)",
           `• Poll votes: **${data.pollVotes}**`,
           "• Your privacy preferences",
+          `• ${DEFINITIONS_NOTE}`,
+        ].join("\n"),
+      },
+      {
+        name: "Study features and reports",
+        value: [
           `• ${HELP_NOTE}`,
           `• ${ANSWERS_NOTE}`,
           `• ${REMINDERS_NOTE}`,
@@ -79,7 +89,7 @@ async function handleStatus(interaction) {
       },
       {
         name: "Deleting your data",
-        value: `\`/privacy delete-my-data\` removes your XP, message count, reputation (and rep records), poll votes, exam reminders, the records of your help questions, answers you suggested that were never approved, and your ID in approved answers and private reports. Threads and messages in Discord stay.\n${NOT_DELETED}`,
+        value: `\`/privacy delete-my-data\` removes your XP, message count, reputation (and rep records), poll votes, exam reminders, the records of your help questions, answers you suggested that were never approved, your ID in approved answers and private reports, and your ID and name in glossary definitions. If an exam lock is on a help question's thread, your ID goes at once and the rest when the lock ends. Threads and messages in Discord stay.\n${NOT_DELETED}`,
       },
       { name: "Privacy policy", value: PRIVACY_POLICY_URL },
     )
@@ -126,7 +136,7 @@ async function handleDeleteMyData(interaction) {
     content: [
       "⚠️ **Delete your data?** This can't be undone.",
       "",
-      "This permanently deletes your **XP and message count**, **reputation** (and records of rep you gave or received), **poll votes**, **exam reminders** (none are sent after this) and the records of your **help questions** (their threads stay, but leave the queue), and removes rank / reputation roles they earned you. It also deletes **answers you suggested** that were never approved, and removes your ID from approved ones and from any **private reports** you've sent; those stay.",
+      "This permanently deletes your **XP and message count**, **reputation** (and records of rep you gave or received), **poll votes**, **exam reminders** (none are sent after this) and the records of your **help questions** (their threads stay, but leave the queue; if one is locked for an exam, your ID goes now and the rest when the lock ends), and removes rank / reputation roles they earned you. It also deletes **answers you suggested** that were never approved, and removes your ID from approved ones and from any **private reports** you've sent, and your ID and name from **glossary definitions** you wrote or suggested; those stay.",
       "Your message-content setting is kept.",
       "",
       NOT_DELETED,
@@ -176,7 +186,7 @@ async function handleDeleteMyData(interaction) {
 
   return interaction.editReply({
     content: [
-      "🗑️ Your data has been deleted: XP, message count, reputation, poll votes, exam reminders, help question records, any pending XP and your ID in private reports.",
+      "🗑️ Your data has been deleted: XP, message count, reputation, poll votes, exam reminders, help question records, any pending XP, your ID in private reports, and your ID and name in glossary definitions. The record of a help question whose thread is locked for an exam goes when the lock ends.",
       isContentOptedOut(userId)
         ? "Message-content processing is still **off** for you."
         : "Message-content processing is **on** (`/privacy message-content off` to opt out).",
