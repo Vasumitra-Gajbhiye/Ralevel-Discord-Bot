@@ -35,7 +35,7 @@ const {
   isAnswerId,
 } = require("./publishedAnswers");
 const { lookupPaperRequest, readPaperReference } = require("./pastPapers");
-const { canUseCommand, isStudyFeatureEnabled } = require("./studyPolicy");
+const { STUDY_STATES, canUseCommand, isStudyFeatureEnabled } = require("./studyPolicy");
 const {
   MAX_OPTIONS,
   REFERENCE_COLOR,
@@ -95,6 +95,16 @@ function buildDisabledMessage() {
 
 const buildHiddenMessage = (decision) => buildBlockedMessage(decision, "study links");
 
+/** Says why there are no suggestions: Discord's own text claims that nothing matched. */
+function hiddenChoice({ state }, course) {
+  const name =
+    state === STUDY_STATES.restricted
+      ? `🔴 ${courseLabel(course)} is locked right now, so its links are hidden`
+      : `🟡 I can't confirm ${courseLabel(course)} right now, so its links are hidden`;
+  // Choosing it answers with the full explanation.
+  return { name, value: course };
+}
+
 /** Autocomplete choices, only for courses that aren't restricted. */
 async function resourceChoices({ query, board, level, guild }) {
   if (!isStudyFeatureEnabled(RESOURCE_FEATURE)) return [];
@@ -103,6 +113,9 @@ async function resourceChoices({ query, board, level, guild }) {
   const request = parseResourceQuery(query, { level, board });
   const found = suggestResources(request, await loadActiveResources());
   const access = await checkCourses(found.map((r) => r.course), guild);
+  if (found.length && !found.some((r) => access.get(r.course).allowed)) {
+    return [...access].map(([course, decision]) => hiddenChoice(decision, course));
+  }
   const seen = new Set();
   return found
     .filter((r) => access.get(r.course).allowed && !seen.has(r.id) && seen.add(r.id))

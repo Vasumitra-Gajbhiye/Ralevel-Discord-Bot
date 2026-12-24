@@ -715,7 +715,12 @@ async function testRestrictions() {
   }
   assert((await pick("9702-s24-qp-21")).content.startsWith("🔴"), "old menus are hidden");
   assert((await pick(encodeRequest("9702", parseResourceQuery("p1")))).content.startsWith("🔴"), "so are course menus");
-  assert(!(await autocomplete("9702")).length && !(await autocomplete("waves")).length, "no suggestions");
+  for (const query of ["9702", "waves"]) {
+    const [hidden, ...others] = await autocomplete(query);
+    assert(hidden.name.startsWith("🔴 Physics 9702 is locked") && !others.length, `"${query}" says why nothing is suggested`);
+    assert((await find(hidden.value)).content.startsWith("🔴"), "choosing it explains");
+  }
+  assert(!(await autocomplete("zzzz")).length, "nothing is said when nothing matches");
 
   const p1 = await find("P1");
   assert(p1.options.length === 2 && p1.content.includes("Physics"), "other courses stay available");
@@ -735,6 +740,7 @@ async function testRestrictions() {
   assert((await find("9702 2.1", {}, { manualLocks: [PHYSICS] })).content.startsWith("🔴"), "manual locks count");
   stubPapers(new Error("mongo down"));
   assert((await find("9702 2.1")).content.startsWith("🟡"), "unknown status hides links");
+  assert((await autocomplete("waves"))[0].name.startsWith("🟡"), "and suggestions say so");
   configure({ subjects: SUBJECTS.map((s) => ({ ...s, enabled: s.id !== "physics" })) });
   stubPapers();
   assert((await find("9702 2.1")).content.startsWith("🟡"), "one subject can be turned off");
