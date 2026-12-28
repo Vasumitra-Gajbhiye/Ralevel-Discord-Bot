@@ -8,6 +8,8 @@ Start with Cambridge Physics 9702 and one contrasting subject, Economics 9708. P
 
 [Ranking](#ranked-opportunities) · [Student experience](#what-the-first-release-should-feel-like) · [Moderator experience](#a-shift-during-exams) · [Delivery plan](#first-90-days) · [Pilot checklist](community-pilot.md)
 
+**Updated scope** · The [current build plan](claude-build-plan.md) adds a separate [moderation points phase](claude-build-plan.md#phase-points) for penalties and threshold bans, [XP perks](claude-build-plan.md#phase-xp) for chat activity, [personal rooms](claude-build-plan.md#phase-rooms) for rank 15 or boosters and [staff changes](claude-build-plan.md#phase-staff). The ranked list below records the original research. Use the build plan for approved scope and implementation order.
+
 ## What students are trying to do
 
 A useful starting point is the moment a student gets stuck. Each row below comes from a different kind of request on r/alevel. These examples show demand exists. They cannot tell us what fraction of Discord members share it.
