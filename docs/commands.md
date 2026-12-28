@@ -1032,7 +1032,7 @@ See [Exam reminders](systems.md#25-exam-reminders).
 
 - Paper requests can also be written `9702_s22_qp_21`, `9702/42/O/N/23` or `march 2024 9702/12`. The reply repeats how the request was read.
 - **Helpful** and **Still stuck** add one to a monthly total. **Still stuck** points to `/helper`, or opens its form if the course has a [help queue](systems.md#21-help-queue) channel. It posts nothing.
-- A course's links are hidden while its subject is restricted or can't be confirmed, including in menus and cards that are already open.
+- A course's links are hidden while its subject is restricted or can't be confirmed, including in menus and cards that are already open. If that hides every suggestion, the list says so.
 
 See [Resource finder](systems.md#19-resource-finder) for where links come from and how to withdraw one.
 
