@@ -507,10 +507,14 @@ sweepExpiredPolls → close expired polls in parallel (concurrency 5)
 
 1. `previewInfraction` works out the new total without writing anything
 2. If the new total is below T: DM the user (with the points line and, in the notice zone, the ban notice), then run the action
-3. If the new total reaches T: skip the infraction DM and the timeout / kick / softban itself, since the ban covers it
+3. If the new total reaches T: `enforceThreshold` bans the user first, using the ban DM templates from **Ban messages**. The ban replaces the infraction DM and the timeout / kick / softban. **If the ban fails, step 2 still happens**, and the moderator sees why the ban failed
 4. After the action succeeds, record a `ModPoint` entry (a failed timeout / kick / softban records nothing)
-5. `enforceThreshold` bans the user using the ban DM templates from **Ban messages** and logs `points-autoban` to the mod log with the bot as moderator
+5. An auto-ban is logged as `points-autoban` in the mod log, after the infraction, with the bot as moderator
 6. The reply embed gets a **Points** field showing the new total and whether a notice or auto-ban happened
+
+**Several moderators at once:** `withUserLock` runs these commands and `/points add` one at a time for each user, so every one works from the current total. If an earlier one already banned the user, the next moderator is told so and no second ban DM is sent. The queue is in memory, which relies on running one bot container.
+
+**Failed bans** (`/ban` too): the bot checks its role and **Ban Members** permission before sending the ban DM, and deletes that DM if Discord still refuses the ban.
 
 **Reversals:** `/delete-warning` and `/clear-warnings` void the points from those warnings, `/untimeout` voids the latest timeout entry, and `/unban` voids every entry for the user (they start again at 0). Voiding points never unbans anyone.
 
