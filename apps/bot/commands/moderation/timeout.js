@@ -57,35 +57,45 @@ module.exports = {
 
     await interaction.deferReply();
 
-    const actionId = generateId();
-    const preview = await modPoints.previewInfraction(member.id, "timeout");
+    return modPoints.withUserLock(member.id, async () => {
+      const actionId = generateId();
+      const preview = await modPoints.previewInfraction(member.id, "timeout");
 
-    // Reaching the ban threshold bans instead, so skip the timeout itself
-    if (preview.zone !== "ban") {
-      try {
-        await member.timeout(ms, reason);
-      } catch (err) {
-        console.error("[timeout] member.timeout failed:", err);
-        return interaction.editReply({
-          content: "❌ I do not have permission to timeout this user.",
+      // Reaching the ban threshold bans instead. If the ban fails, the timeout still
+      // goes ahead.
+      const enforcement = await modPoints.enforceThreshold({
+        interaction,
+        preview,
+        user: member.user,
+        userId: member.id,
+        userTag: member.user.tag,
+        reason,
+      });
+      if (!enforcement.banned) {
+        try {
+          await member.timeout(ms, reason);
+        } catch (err) {
+          console.error("[timeout] member.timeout failed:", err);
+          return interaction.editReply({
+            content: "❌ I do not have permission to timeout this user.",
+          });
+        }
+
+        const pointsExtra = modPoints.buildInfractionDmExtra(preview, {
+          reason,
+          serverName: interaction.guild.name,
+          userTag: member.user.tag,
+          userId: member.id,
         });
+        try {
+          await member.send(
+            `⏳ You have been **timed out** in **r/Alevel** for **${durationStr}**.\nReason: **${reason}**${pointsExtra}`,
+          );
+        } catch {}
       }
 
-      const pointsExtra = modPoints.buildInfractionDmExtra(preview, {
-        reason,
-        serverName: interaction.guild.name,
-        userTag: member.user.tag,
-        userId: member.id,
-      });
-      try {
-        await member.send(
-          `⏳ You have been **timed out** in **r/Alevel** for **${durationStr}**.\nReason: **${reason}**${pointsExtra}`,
-        );
-      } catch {}
-    }
-
-    // Log entry
-    const logReason = `
+      // Log entry
+      const logReason = `
 Action: Timeout
 User: ${member.user.tag}
 User ID: ${member.id}
@@ -94,64 +104,64 @@ Moderator: ${interaction.user.tag}
 Reason: ${reason}
 `.trim();
 
-    // DO NOT REMOVE ANY MODLOG.CREATE COMMENTS IN ANY FILE
+      // DO NOT REMOVE ANY MODLOG.CREATE COMMENTS IN ANY FILE
 
-    // await ModLog.create({
-    //   userId: member.id,
-    //   targetChannel: "N/A",
-    //   moderatorId: interaction.user.id,
-    //   action: "timeout",
-    //   reason: logReason,
-    //   actionId,
-    //   targetTag: member.user.tag,
-    // });
+      // await ModLog.create({
+      //   userId: member.id,
+      //   targetChannel: "N/A",
+      //   moderatorId: interaction.user.id,
+      //   action: "timeout",
+      //   reason: logReason,
+      //   actionId,
+      //   targetTag: member.user.tag,
+      // });
 
-    await logModAction({
-      interaction,
-      userId: member.user.id,
-      userTag: member.user.tag,
-      moderatorTag: interaction.user.tag,
-      moderatorId: interaction.user.id,
-      timeourDuration: durationStr,
-      action: "timeout",
-      // target: member.user,
-      reason: reason,
-      actionId,
+      await logModAction({
+        interaction,
+        userId: member.user.id,
+        userTag: member.user.tag,
+        moderatorTag: interaction.user.tag,
+        moderatorId: interaction.user.id,
+        timeourDuration: durationStr,
+        action: "timeout",
+        // target: member.user,
+        reason: reason,
+        actionId,
+      });
+
+      await modPoints.recordPoints({
+        preview,
+        userId: member.id,
+        userTag: member.user.tag,
+        sourceActionId: actionId,
+        moderatorId: interaction.user.id,
+        moderatorTag: interaction.user.tag,
+        reason,
+      });
+      await modPoints.logAutoBan({
+        interaction,
+        preview,
+        enforcement,
+        userId: member.id,
+        userTag: member.user.tag,
+      });
+      const pointsField = modPoints.buildPointsField(preview, enforcement);
+
+      // Confirmation embed
+      const embed = new EmbedBuilder()
+        .setColor(0xff0000)
+        .setTitle("⏳ User Timed Out")
+        .addFields(
+          { name: "User", value: member.user.tag, inline: true },
+          { name: "Duration", value: durationStr, inline: true },
+          { name: "Moderator", value: interaction.user.tag, inline: true },
+          { name: "Reason", value: reason, inline: false },
+          { name: "Log ID", value: `\`${actionId}\`` }
+        )
+        .setTimestamp();
+      if (pointsField) embed.addFields(pointsField);
+
+      return interaction.editReply({ embeds: [embed] });
     });
-
-    await modPoints.recordPoints({
-      preview,
-      userId: member.id,
-      userTag: member.user.tag,
-      sourceActionId: actionId,
-      moderatorId: interaction.user.id,
-      moderatorTag: interaction.user.tag,
-      reason,
-    });
-    const enforcement = await modPoints.enforceThreshold({
-      interaction,
-      preview,
-      user: member.user,
-      userId: member.id,
-      userTag: member.user.tag,
-      reason,
-    });
-    const pointsField = modPoints.buildPointsField(preview, enforcement);
-
-    // Confirmation embed
-    const embed = new EmbedBuilder()
-      .setColor(0xff0000)
-      .setTitle("⏳ User Timed Out")
-      .addFields(
-        { name: "User", value: member.user.tag, inline: true },
-        { name: "Duration", value: durationStr, inline: true },
-        { name: "Moderator", value: interaction.user.tag, inline: true },
-        { name: "Reason", value: reason, inline: false },
-        { name: "Log ID", value: `\`${actionId}\`` }
-      )
-      .setTimestamp();
-    if (pointsField) embed.addFields(pointsField);
-
-    return interaction.editReply({ embeds: [embed] });
   },
 };

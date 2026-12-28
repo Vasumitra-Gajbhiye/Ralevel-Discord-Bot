@@ -7,6 +7,10 @@ const untimeoutCommand = require("../commands/moderation/untimeout");
 const delwarnCommand = require("../commands/moderation/delwarn");
 const clearwarnsCommand = require("../commands/moderation/clearwarns");
 const unbanCommand = require("../commands/moderation/unban");
+const kickCommand = require("../commands/moderation/kick");
+const softbanCommand = require("../commands/moderation/softban");
+const pointsCommand = require("../commands/moderation/points");
+const banUser = require("../utils/banUser");
 
 function assert(condition, message) {
   if (!condition) {
@@ -111,12 +115,20 @@ function makeUser(id) {
     id,
     tag: `user-${id}`,
     dms,
-    send: async (content) => dms.push(content),
+    send: async (content) => {
+      dms.push(content);
+      return { delete: async () => dms.splice(dms.indexOf(content), 1) };
+    },
   };
 }
 
-function makeInteraction({ user, options = {}, member = null }) {
-  const bans = [];
+/** `server` holds the ban list, so that several interactions can share it. */
+function makeServer({ banError = null, bannable = null } = {}) {
+  return { bans: [], banError, bannable };
+}
+
+function makeInteraction({ user, options = {}, member = null, server = makeServer() }) {
+  const { bans } = server;
   const replies = [];
   const interaction = {
     bans,
@@ -130,16 +142,32 @@ function makeInteraction({ user, options = {}, member = null }) {
     },
     guild: {
       name: "r/Alevel",
-      members: { fetch: async () => null, unban: async () => {} },
+      members: {
+        fetch: async () => (server.bannable === null ? null : { bannable: server.bannable }),
+        ban: async () => {
+          if (server.banError) throw server.banError;
+        },
+        unban: async () => {},
+      },
       bans: {
-        create: async (id, opts) => bans.push({ id, ...opts }),
-        fetch: async () => ({}),
+        create: async (id, opts) => {
+          if (server.banError) throw server.banError;
+          bans.push({ id, ...opts });
+        },
+        fetch: async ({ user: id, force }) => {
+          assert(force, "the ban list is read from Discord, not the cache");
+          if (server.checkError) throw server.checkError;
+          if (!bans.some((b) => b.id === id)) throw Object.assign(new Error("Unknown Ban"), { code: 10026 });
+          return {};
+        },
       },
     },
     options: {
       getUser: () => user,
       getMember: () => member,
       getString: (name) => options[name] ?? null,
+      getInteger: (name) => options[name] ?? null,
+      getSubcommand: () => options.subcommand,
     },
     deferReply: async () => {},
     reply: async (payload) => replies.push(payload),
@@ -418,6 +446,135 @@ async function testUnbanResets() {
   assert((await modPoints.getActivePoints("other")).total === 3, "unban leaves other users alone");
 }
 
+/** A member at 4/5 points, so any infraction reaches the threshold. */
+async function memberNearBan(id) {
+  reset();
+  configure();
+  await ModPoint.create({ userId: id, points: 4, source: "manual" });
+  const user = makeUser(id);
+  const done = [];
+  const member = {
+    id,
+    user,
+    send: user.send,
+    timeout: async () => done.push("timeout"),
+    kick: async () => done.push("kick"),
+  };
+  return { user, member, done };
+}
+
+const pointsField = (interaction) =>
+  interaction.replies.at(-1).embeds[0].toJSON().fields.find((f) => f.name === "Points").value;
+
+async function testFailedAutoBanStillPunishes() {
+  const refused = () => Object.assign(new Error("Missing Permissions"), { code: 50013 });
+  // Refused by Discord, or known beforehand from the role order.
+  for (const setup of [{ banError: refused() }, { bannable: false }]) {
+    for (const [name, command] of [["timeout", timeoutCommand], ["kick", kickCommand]]) {
+      const { user, member, done } = await memberNearBan(`fail-${name}`);
+      const server = makeServer(setup);
+      const interaction = makeInteraction({ user, member, server, options: { duration: "1h", reason: "x" } });
+      quiet();
+      await command.execute(interaction);
+      loud();
+      assert(!server.bans.length && done.join() === name, `a failed auto-ban still applies the ${name}`);
+      assert(user.dms.length === 1 && /timed out|kicked/.test(user.dms[0]), `they're only told about the ${name} (${user.dms})`);
+      assert(pointsField(interaction).includes("Auto-ban failed"), "the moderator sees that the ban failed");
+      assert(store.length === 2, "the points are recorded once");
+    }
+
+    const { user } = await memberNearBan("fail-warn");
+    const interaction = makeInteraction({ user, server: makeServer(setup), options: { reason: "x" } });
+    quiet();
+    await warnCommand.execute(interaction);
+    loud();
+    assert(user.dms.length === 1 && user.dms[0].includes("warned"), "a failed auto-ban still sends the warning");
+  }
+
+  // A softban needs the same permission, so it fails too and leaves nothing behind.
+  const { user, member } = await memberNearBan("fail-softban");
+  const interaction = makeInteraction({ user, member, server: makeServer({ banError: refused() }), options: { reason: "x" } });
+  quiet();
+  await softbanCommand.execute(interaction);
+  loud();
+  assert(interaction.replies.at(-1).content.includes("do not have permission"), "the moderator is told");
+  assert(user.dms.length === 0 && store.length === 1, "no false DM and no points");
+}
+
+async function testAutoBanReplacesTheAction() {
+  for (const [name, command] of [["timeout", timeoutCommand], ["kick", kickCommand], ["softban", softbanCommand]]) {
+    const { user, member, done } = await memberNearBan(`ban-${name}`);
+    const server = makeServer({ bannable: true });
+    const actions = [];
+    const { create } = ModLog;
+    ModLog.create = async (doc) => actions.push(doc.action) && doc;
+    quiet();
+    await command.execute(makeInteraction({ user, member, server, options: { duration: "1h", reason: "x" } }));
+    loud();
+    ModLog.create = create;
+    assert(server.bans.length === 1 && !done.length, `the ban replaces the ${name}`);
+    assert(actions.join() === `${name},points-autoban`, `the ${name} is logged before the ban (${actions})`);
+    assert(user.dms.length === 1 && user.dms[0].includes("banned"), "only the ban DM is sent");
+  }
+}
+
+async function testModeratorsActingAtOnce() {
+  // 2 + 2 + 2 reaches 5 only if each warning sees the ones before it.
+  reset();
+  configure();
+  const user = makeUser("race");
+  const server = makeServer();
+  const all = ["a", "b", "c", "d"].map((reason) => makeInteraction({ user, server, options: { reason } }));
+  quiet();
+  await Promise.all(all.map((interaction) => warnCommand.execute(interaction)));
+  loud();
+  assert(server.bans.length === 1, `simultaneous warnings ban exactly once (got ${server.bans.length})`);
+  assert(all.map((i) => pointsField(i).match(/\d+\/5/)[0]).join() === "2/5,4/5,6/5,8/5", "each one sees the current total");
+  assert(pointsField(all[3]).includes("already banned"), "the last moderator is told they're already banned");
+  assert(user.dms.length === 3, `two warnings and one ban DM (got ${user.dms.length})`);
+
+  // Different commands share the queue.
+  const near = await memberNearBan("mixed");
+  const shared = makeServer();
+  await ModPoint.updateMany({ userId: "mixed" }, { $set: { points: 1 } });
+  quiet();
+  await Promise.all([
+    warnCommand.execute(makeInteraction({ user: near.user, server: shared, options: { reason: "a" } })),
+    pointsCommand.execute(
+      makeInteraction({ user: near.user, server: shared, options: { subcommand: "add", amount: 2, reason: "b" } }),
+    ),
+  ]);
+  loud();
+  assert(shared.bans.length === 1, "a warning and /points add count together");
+
+  // One failure doesn't block the next moderator.
+  const order = [];
+  const failed = modPoints.withUserLock("q", async () => { throw new Error("boom"); }).catch((err) => order.push(err.message));
+  await Promise.all([failed, modPoints.withUserLock("q", async () => order.push("next"))]);
+  assert(order.sort().join() === "boom,next", "the queue continues after an error");
+}
+
+async function testBanUserChecks() {
+  configure();
+  const user = makeUser("b");
+  const ban = (server) =>
+    banUser({
+      guild: makeInteraction({ user, server }).guild,
+      targetId: "b", user, userTag: "b", reason: "r", appealable: true, deleteMessages: "1d",
+    });
+  quiet();
+  const blocked = await ban(makeServer({ bannable: false }));
+  const refused = await ban(makeServer({ banError: new Error("nope") }));
+  const dmsAfterFailures = user.dms.length;
+  const unchecked = makeServer();
+  unchecked.checkError = new Error("timeout");
+  const accepted = await ban(unchecked);
+  loud();
+  assert(!blocked.ok && blocked.error.includes("Move my role above theirs"), "a ban that can't work is refused first");
+  assert(!refused.ok && dmsAfterFailures === 0, "a failed ban leaves no ban DM");
+  assert(accepted.ok && unchecked.bans.length === 1, "a failed check doesn't undo a ban that Discord accepted");
+}
+
 async function main() {
   await testZones();
   await testExpiryAndVoid();
@@ -428,6 +585,10 @@ async function main() {
   await testDeleteAndClearWarnings();
   await testTimeoutAndUntimeout();
   await testUnbanResets();
+  await testFailedAutoBanStillPunishes();
+  await testAutoBanReplacesTheAction();
+  await testModeratorsActingAtOnce();
+  await testBanUserChecks();
   console.log("verify-mod-points: all checks passed");
 }
 

@@ -57,91 +57,105 @@ module.exports = {
       });
     }
 
-    const preview = await modPoints.previewInfraction(member.id, "softban");
+    return modPoints.withUserLock(member.id, async () => {
+      const preview = await modPoints.previewInfraction(member.id, "softban");
 
-    // Reaching the ban threshold bans instead, so skip the softban itself
-    if (preview.zone !== "ban") {
-      // Try to DM user before banning
-      const pointsExtra = modPoints.buildInfractionDmExtra(preview, {
-        reason,
-        serverName: interaction.guild.name,
-        userTag: member.user.tag,
+      // Reaching the ban threshold bans instead. If the ban fails, the softban still
+      // goes ahead.
+      const enforcement = await modPoints.enforceThreshold({
+        interaction,
+        preview,
+        user: member.user,
         userId: member.id,
+        userTag: member.user.tag,
+        reason,
       });
-      try {
-        await member.send(
-          `⛔ You have been **softbanned** from **r/Alevel**.\nReason: ${reason}\nYour recent messages were removed.\nFeel free to rejoin${pointsExtra}`,
-        );
-      } catch {}
-
-      // Try banning
-      try {
-        await interaction.guild.members.ban(member.id, {
-          deleteMessageSeconds: 60 * 60 * 24, // 24 hours
-          reason: `Softban: ${reason}`,
+      if (!enforcement.banned) {
+        // Try to DM user before banning
+        const pointsExtra = modPoints.buildInfractionDmExtra(preview, {
+          reason,
+          serverName: interaction.guild.name,
+          userTag: member.user.tag,
+          userId: member.id,
         });
+        let dm = null;
+        try {
+          dm = await member.send(
+            `⛔ You have been **softbanned** from **r/Alevel**.\nReason: ${reason}\nYour recent messages were removed.\nFeel free to rejoin${pointsExtra}`,
+          );
+        } catch {}
 
-        // Immediately unban for softban behavior
-        await interaction.guild.members.unban(member.id, "Softban unban step");
-      } catch (err) {
-        console.error(err);
-        return interaction.editReply({
-          content:
-            "❌ I do not have permission to softban this user.\nMove my role above theirs and enable **Ban Members** permission.",
-          flags: 64,
-        });
+        // Try banning
+        try {
+          await interaction.guild.members.ban(member.id, {
+            deleteMessageSeconds: 60 * 60 * 24, // 24 hours
+            reason: `Softban: ${reason}`,
+          }).catch(async (err) => {
+            await dm?.delete?.().catch(() => {}); // It says they were softbanned
+            throw err;
+          });
+
+          // Immediately unban for softban behavior
+          await interaction.guild.members.unban(member.id, "Softban unban step");
+        } catch (err) {
+          console.error(err);
+          return interaction.editReply({
+            content:
+              "❌ I do not have permission to softban this user.\nMove my role above theirs and enable **Ban Members** permission.",
+            flags: 64,
+          });
+        }
       }
-    }
 
-    // Store log in DB
-    const actionId = generateActionId();
+      // Store log in DB
+      const actionId = generateActionId();
 
-    await logModAction({
-      interaction,
-      userId: member.user.id,
-      userTag: member.user.tag,
-      moderatorTag: interaction.user.tag,
-      moderatorId: interaction.user.id,
-      action: "softban",
-      target: member,
-      reason,
-      actionId,
-      // extra: {
-      //   targetTag: member.user.tag,
-      // },
+      await logModAction({
+        interaction,
+        userId: member.user.id,
+        userTag: member.user.tag,
+        moderatorTag: interaction.user.tag,
+        moderatorId: interaction.user.id,
+        action: "softban",
+        target: member,
+        reason,
+        actionId,
+        // extra: {
+        //   targetTag: member.user.tag,
+        // },
+      });
+
+      await modPoints.recordPoints({
+        preview,
+        userId: member.id,
+        userTag: member.user.tag,
+        sourceActionId: actionId,
+        moderatorId: interaction.user.id,
+        moderatorTag: interaction.user.tag,
+        reason,
+      });
+      await modPoints.logAutoBan({
+        interaction,
+        preview,
+        enforcement,
+        userId: member.id,
+        userTag: member.user.tag,
+      });
+      const pointsField = modPoints.buildPointsField(preview, enforcement);
+
+      // Build Embed
+      const embed = new EmbedBuilder()
+        .setTitle("🔨 User Softbanned")
+        .setColor("Red")
+        .addFields(
+          { name: "User", value: `${member.user.tag}`, inline: true },
+          { name: "Reason", value: reason, inline: true },
+          { name: "Action ID", value: `\`${actionId}\`` },
+        )
+        .setTimestamp();
+      if (pointsField) embed.addFields(pointsField);
+
+      return interaction.editReply({ embeds: [embed] });
     });
-
-    await modPoints.recordPoints({
-      preview,
-      userId: member.id,
-      userTag: member.user.tag,
-      sourceActionId: actionId,
-      moderatorId: interaction.user.id,
-      moderatorTag: interaction.user.tag,
-      reason,
-    });
-    const enforcement = await modPoints.enforceThreshold({
-      interaction,
-      preview,
-      user: member.user,
-      userId: member.id,
-      userTag: member.user.tag,
-      reason,
-    });
-    const pointsField = modPoints.buildPointsField(preview, enforcement);
-
-    // Build Embed
-    const embed = new EmbedBuilder()
-      .setTitle("🔨 User Softbanned")
-      .setColor("Red")
-      .addFields(
-        { name: "User", value: `${member.user.tag}`, inline: true },
-        { name: "Reason", value: reason, inline: true },
-        { name: "Action ID", value: `\`${actionId}\`` },
-      )
-      .setTimestamp();
-    if (pointsField) embed.addFields(pointsField);
-
-    return interaction.editReply({ embeds: [embed] });
   },
 };

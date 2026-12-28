@@ -31,97 +31,109 @@ module.exports = {
         ephemeral: true,
       });
 
-    const preview = await modPoints.previewInfraction(member.id, "kick");
+    return modPoints.withUserLock(member.id, async () => {
+      const preview = await modPoints.previewInfraction(member.id, "kick");
 
-    // Reaching the ban threshold bans instead, so skip the kick itself
-    if (preview.zone !== "ban") {
-      // DM user
-      const pointsExtra = modPoints.buildInfractionDmExtra(preview, {
-        reason,
-        serverName: interaction.guild.name,
-        userTag: member.user.tag,
+      // Reaching the ban threshold bans instead. If the ban fails, the kick still
+      // goes ahead.
+      const enforcement = await modPoints.enforceThreshold({
+        interaction,
+        preview,
+        user: member.user,
         userId: member.id,
+        userTag: member.user.tag,
+        reason,
       });
-      try {
-        await member.send(
-          `👢 You have been **kicked** from **r/Alevel**.\nReason: ${reason}${pointsExtra}`,
-        );
-      } catch {}
-
-      // Kick
-      try {
-        await member.kick(reason);
-      } catch (err) {
-        return interaction.editReply({
-          content: "❌ I do not have permission to kick this user.",
-          ephemeral: true,
+      if (!enforcement.banned) {
+        // DM user
+        const pointsExtra = modPoints.buildInfractionDmExtra(preview, {
+          reason,
+          serverName: interaction.guild.name,
+          userTag: member.user.tag,
+          userId: member.id,
         });
+        let dm = null;
+        try {
+          dm = await member.send(
+            `👢 You have been **kicked** from **r/Alevel**.\nReason: ${reason}${pointsExtra}`,
+          );
+        } catch {}
+
+        // Kick
+        try {
+          await member.kick(reason);
+        } catch (err) {
+          await dm?.delete?.().catch(() => {}); // It says they were kicked
+          return interaction.editReply({
+            content: "❌ I do not have permission to kick this user.",
+            ephemeral: true,
+          });
+        }
       }
-    }
 
-    // Log in DB.
-    // DO NOT REMOVE ANY MODLOG.CREATE COMMENTS IN ANY FILE
-    const actionId = generateActionId();
-    // await ModLog.create({
-    //     userId: member.id,
-    //     moderatorId: interaction.user.id,
-    //     action: "kick",
-    //     targetTag: member.user.tag,
-    //     reason,
-    //     actionId
-    // });
+      // Log in DB.
+      // DO NOT REMOVE ANY MODLOG.CREATE COMMENTS IN ANY FILE
+      const actionId = generateActionId();
+      // await ModLog.create({
+      //     userId: member.id,
+      //     moderatorId: interaction.user.id,
+      //     action: "kick",
+      //     targetTag: member.user.tag,
+      //     reason,
+      //     actionId
+      // });
 
-    // await Kick.create({
-    //   userId: member.id,
-    //   moderatorId: interaction.user.id,
-    //   targetTag: member.user.tag,
-    //   reason,
-    //   actionId,
-    // });
+      // await Kick.create({
+      //   userId: member.id,
+      //   moderatorId: interaction.user.id,
+      //   targetTag: member.user.tag,
+      //   reason,
+      //   actionId,
+      // });
 
-    await logModAction({
-      interaction,
-      userId: member.user.id,
-      userTag: member.user.tag,
-      moderatorTag: interaction.user.tag,
-      moderatorId: interaction.user.id,
-      action: "kick",
-      // target: member.user,
-      reason,
-      actionId,
+      await logModAction({
+        interaction,
+        userId: member.user.id,
+        userTag: member.user.tag,
+        moderatorTag: interaction.user.tag,
+        moderatorId: interaction.user.id,
+        action: "kick",
+        // target: member.user,
+        reason,
+        actionId,
+      });
+
+      await modPoints.recordPoints({
+        preview,
+        userId: member.id,
+        userTag: member.user.tag,
+        sourceActionId: actionId,
+        moderatorId: interaction.user.id,
+        moderatorTag: interaction.user.tag,
+        reason,
+      });
+      await modPoints.logAutoBan({
+        interaction,
+        preview,
+        enforcement,
+        userId: member.id,
+        userTag: member.user.tag,
+      });
+      const pointsField = modPoints.buildPointsField(preview, enforcement);
+
+      const embed = new EmbedBuilder()
+        .setTitle("👢 User Kicked")
+        .setColor("#ffaa00")
+        .addFields(
+          { name: "User", value: `${member.user.tag} (${member.id})` },
+          { name: "Moderator", value: `${interaction.user.tag}` },
+          { name: "Reason", value: reason },
+          { name: "Action ID", value: actionId },
+        )
+        .setTimestamp();
+      if (pointsField) embed.addFields(pointsField);
+
+      return interaction.editReply({ embeds: [embed] });
     });
-
-    await modPoints.recordPoints({
-      preview,
-      userId: member.id,
-      userTag: member.user.tag,
-      sourceActionId: actionId,
-      moderatorId: interaction.user.id,
-      moderatorTag: interaction.user.tag,
-      reason,
-    });
-    const enforcement = await modPoints.enforceThreshold({
-      interaction,
-      preview,
-      user: member.user,
-      userId: member.id,
-      userTag: member.user.tag,
-      reason,
-    });
-    const pointsField = modPoints.buildPointsField(preview, enforcement);
-
-    const embed = new EmbedBuilder()
-      .setTitle("👢 User Kicked")
-      .setColor("#ffaa00")
-      .addFields(
-        { name: "User", value: `${member.user.tag} (${member.id})` },
-        { name: "Moderator", value: `${interaction.user.tag}` },
-        { name: "Reason", value: reason },
-        { name: "Action ID", value: actionId },
-      )
-      .setTimestamp();
-    if (pointsField) embed.addFields(pointsField);
-
-    return interaction.editReply({ embeds: [embed] });
   },
 };

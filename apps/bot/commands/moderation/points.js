@@ -152,65 +152,74 @@ module.exports = {
         return interaction.editReply({ content: hierarchyError.message });
       }
 
-      const actionId = generateActionId();
-      const preview = await modPoints.previewInfraction(user.id, "manual", {
-        points: amount,
-      });
-
-      if (preview.zone === "notice") {
-        const notice = modPoints.buildInfractionDmExtra(preview, {
-          reason,
-          serverName: interaction.guild.name,
-          userTag: user.tag,
-          userId: user.id,
+      return modPoints.withUserLock(user.id, async () => {
+        const actionId = generateActionId();
+        const preview = await modPoints.previewInfraction(user.id, "manual", {
+          points: amount,
         });
-        try {
-          await user.send(notice.trim());
-        } catch {}
-      }
 
-      await modPoints.recordPoints({
-        preview,
-        userId: user.id,
-        userTag: user.tag,
-        sourceActionId: actionId,
-        moderatorId: interaction.user.id,
-        moderatorTag: interaction.user.tag,
-        reason,
+        if (preview.zone === "notice") {
+          const notice = modPoints.buildInfractionDmExtra(preview, {
+            reason,
+            serverName: interaction.guild.name,
+            userTag: user.tag,
+            userId: user.id,
+          });
+          try {
+            await user.send(notice.trim());
+          } catch {}
+        }
+
+        await modPoints.recordPoints({
+          preview,
+          userId: user.id,
+          userTag: user.tag,
+          sourceActionId: actionId,
+          moderatorId: interaction.user.id,
+          moderatorTag: interaction.user.tag,
+          reason,
+        });
+
+        await logModAction({
+          interaction,
+          userId: user.id,
+          userTag: user.tag,
+          moderatorTag: interaction.user.tag,
+          moderatorId: interaction.user.id,
+          action: "points-add",
+          reason: `+${amount} points: ${reason}`,
+          actionId,
+        });
+
+        const enforcement = await modPoints.enforceThreshold({
+          interaction,
+          preview,
+          user,
+          userId: user.id,
+          userTag: user.tag,
+          reason,
+        });
+        await modPoints.logAutoBan({
+          interaction,
+          preview,
+          enforcement,
+          userId: user.id,
+          userTag: user.tag,
+        });
+
+        const embed = new EmbedBuilder()
+          .setTitle("➕ Points Added")
+          .setColor("Orange")
+          .addFields(
+            { name: "User", value: `<@${user.id}>`, inline: true },
+            { name: "Reason", value: reason, inline: true },
+            modPoints.buildPointsField(preview, enforcement),
+            { name: "Action ID", value: actionId },
+          )
+          .setTimestamp();
+
+        return interaction.editReply({ embeds: [embed] });
       });
-
-      await logModAction({
-        interaction,
-        userId: user.id,
-        userTag: user.tag,
-        moderatorTag: interaction.user.tag,
-        moderatorId: interaction.user.id,
-        action: "points-add",
-        reason: `+${amount} points: ${reason}`,
-        actionId,
-      });
-
-      const enforcement = await modPoints.enforceThreshold({
-        interaction,
-        preview,
-        user,
-        userId: user.id,
-        userTag: user.tag,
-        reason,
-      });
-
-      const embed = new EmbedBuilder()
-        .setTitle("➕ Points Added")
-        .setColor("Orange")
-        .addFields(
-          { name: "User", value: `<@${user.id}>`, inline: true },
-          { name: "Reason", value: reason, inline: true },
-          modPoints.buildPointsField(preview, enforcement),
-          { name: "Action ID", value: actionId },
-        )
-        .setTimestamp();
-
-      return interaction.editReply({ embeds: [embed] });
     }
 
     if (subcommand === "remove") {
