@@ -208,7 +208,7 @@ export default function OpsDefinitionsPage() {
                       />
                     </td>
                     <td>
-                      <div>{d.authorTag || d.authorId}</div>
+                      <div>{d.authorTag || d.authorId || "—"}</div>
                       {d.contributors?.length ? (
                         <div className="muted" style={{ fontSize: "0.8rem" }}>
                           + {d.contributors.map((c) => c.userTag || c.userId).join(", ")}
@@ -320,7 +320,7 @@ export default function OpsDefinitionsPage() {
                       ) : null}
                     </td>
                     <td>{scopeLabel(r.subjectId, r.boardId)}</td>
-                    <td>{r.requesterTag || r.requesterId}</td>
+                    <td>{r.requesterTag || r.requesterId || "—"}</td>
                     <td>
                       {r.reviewerTag || "—"}
                       {r.rejectReason ? (

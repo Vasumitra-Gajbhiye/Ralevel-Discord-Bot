@@ -121,6 +121,11 @@ function createTracker() {
       record("deleteReminderData");
       assert(userId === "leaver", "only the member's own reminders");
     },
+    // A store function, checked in verify-definitions.js
+    deleteDefinitionCredits: async (userId) => {
+      record("deleteDefinitionCredits");
+      assert(userId === "leaver", "only the member's own names");
+    },
     // A store function, checked in verify-help-queue.js
     deleteHelpData: async (userId) => {
       record("deleteHelpData");
@@ -452,6 +457,7 @@ async function testDeleteTouchesOnlyEngagementData() {
     "deleteHelpData",
     "deleteAnswerData",
     "deleteReminderData",
+    "deleteDefinitionCredits",
     "UserPrivacy.updateOne",
   ];
   const touched = [...new Set(tracker.touched)].sort();
@@ -594,6 +600,43 @@ async function testRepliesDontRevealReports() {
   assert(!tracker.touched.some((t) => /reminder/i.test(t)), "without saying whether this member has any");
 }
 
+/** What the replies promise has to match what is stored and deleted. */
+async function testRepliesMatchTheCode() {
+  const tracker = createTracker();
+  // Discord refuses fields over 1024 characters, so try long numbers.
+  tracker.models.User.findById = () => ({
+    select: () => ({ lean: async () => ({ xp: 999_999_999_999, total_messages: 999_999_999_999 }) }),
+  });
+  const { privacyCommand } = loadWithMocks(tracker, createMockRedis());
+  const replies = [];
+  const run = (sub) =>
+    privacyCommand.execute({
+      guildId: "guild1",
+      user: { id: "member" },
+      options: { getSubcommand: () => sub },
+      reply: async (payload) => {
+        replies.push(payload);
+        return { awaitMessageComponent: () => Promise.reject(new Error("timeout")) };
+      },
+      editReply: async () => {},
+    });
+
+  await run("status");
+  const { fields } = replies[0].embeds[0].toJSON();
+  for (const { name, value } of fields) assert(value.length <= 1024, `"${name}" is ${value.length} characters long`);
+  const status = fields.map((f) => f.value).join("\n");
+  assert(status.includes("(kept until you delete your data)"), "status says that activity records have no end date");
+  assert(status.includes("Glossary definitions you wrote"), "status covers glossary definitions");
+  assert(status.includes("once an exam lock on its thread ends"), "status says that locked help questions are kept longer");
+  assert(!status.includes("or leave the server"), "status doesn't promise that reminders always go at once");
+
+  await run("delete-my-data");
+  const warning = replies[1].content;
+  assert(warning.length <= 2000, `the warning is ${warning.length} characters long`);
+  assert(warning.includes("glossary definitions"), "the warning covers glossary definitions");
+  assert(warning.includes("the rest when the lock ends"), "and locked help questions");
+}
+
 async function main() {
   setupTestGuildConfig();
   await testLoadAndToggleOptOut();
@@ -606,6 +649,7 @@ async function main() {
   testCommandRegistration();
   await testMessageContentOffOptsOut();
   await testRepliesDontRevealReports();
+  await testRepliesMatchTheCode();
 
   console.log("verify-privacy: all checks passed");
   // sticky.js registers SIGINT/SIGTERM flush handlers.

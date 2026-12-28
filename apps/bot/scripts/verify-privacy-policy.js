@@ -7,7 +7,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const {
-  CommunityAnswer, Counter, ExamReminder, HelpQuestion, HelpStat, ManualLock, ReportCase,
+  CommunityAnswer, Counter, ExamReminder, HelpQuestion, HelpStat, ManualLock, ReportCase, XpFlushGrant,
   applyAnswerAction, applyReportAction, closeQuestion, createReminder, fileReport,
   markPosted, reserveQuestion, setThreadLocked,
 } = require("@ralevel/db");
@@ -175,9 +175,15 @@ function checkManualLocks() {
 }
 
 async function main() {
-  const periods = readPeriods(readPolicy());
+  const draft = readPolicy();
+  const periods = readPeriods(draft);
   assert(PENDING_KEY_TTL_SEC * 1000 === periods.xp * DAY, "pending XP counters expire when the policy says");
   for (const model of [ReportCase, HelpQuestion, CommunityAnswer, ExamReminder]) checkExpiryIndex(model);
+  const hasNoLimit = XpFlushGrant.schema.indexes().every(([, options]) => !("expireAfterSeconds" in options));
+  assert(
+    hasNoLimit && draft.includes("**Activity records:** kept with no end date"),
+    "activity records are kept with no end date, and the policy says so",
+  );
   await checkReports(periods.reports);
   await checkHelpQuestions(periods.help);
   await checkAnswers(periods.answers);

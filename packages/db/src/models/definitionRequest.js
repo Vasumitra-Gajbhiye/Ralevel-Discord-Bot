@@ -50,7 +50,8 @@ const DefinitionRequestSchema = new mongoose.Schema(
     // Requester's explanation (edit) or reason (delete)
     note: { type: String, default: "" },
 
-    requesterId: { type: String, required: true },
+    // "" once the requester deleted their data (definitionCredits.js)
+    requesterId: { type: String, default: "" },
     requesterTag: { type: String, default: "" },
 
     reviewerId: { type: String, default: null },

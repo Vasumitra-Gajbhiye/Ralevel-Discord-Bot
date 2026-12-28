@@ -11,6 +11,7 @@ const {
   deleteHelpData,
   deleteAnswerData,
   deleteReminderData,
+  deleteDefinitionCredits,
 } = require("@ralevel/db");
 const { getRanks } = require("../systems/rankSystem");
 const { ensureTierRoleAndCheckAdded } = require("./repAwards");
@@ -119,6 +120,7 @@ async function removeEngagementRoles(guild, userId) {
  * grants they gave or received, poll votes, pending XP and their ID in private
  * reports they sent (the case and its count stay), exam reminders they set, and
  * help queue questions they asked, with their ID on questions they helped with.
+ * Glossary definitions stay without their ID and name.
  * Never touches moderation records, modmail, confessions, certificates or xp/rep
  * bans. Keeps the UserPrivacy preference.
  * Holds the XP flush lock so a running flush can't recreate the User doc.
@@ -155,6 +157,7 @@ async function deleteUserData({ guild, guildId, userId }) {
       deleteHelpData(userId),
       deleteAnswerData(userId),
       deleteReminderData(userId),
+      deleteDefinitionCredits(userId),
     ]);
     await UserPrivacy.updateOne(
       { userId },

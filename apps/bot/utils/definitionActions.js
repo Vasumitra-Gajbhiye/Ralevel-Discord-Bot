@@ -48,7 +48,8 @@ async function createDefinition({ subjectId, boardId, content, author }) {
 
 /**
  * Apply new content to a definition. `credit` is added to contributors unless
- * they are the author. Pass baseRevision = null to skip the staleness check.
+ * they are the author or deleted their data. Pass baseRevision = null to skip
+ * the staleness check.
  */
 async function applyDefinitionEdit({ definitionId, baseRevision, content, editor, credit }) {
   const current = await Definition.findOne({ definitionId }).lean();
@@ -62,7 +63,7 @@ async function applyDefinitionEdit({ definitionId, baseRevision, content, editor
     $set: {
       ...next,
       termKey: normalizeTermKey(next.term),
-      lastEditedById: editor.id,
+      lastEditedById: editor.id || null,
       lastEditedAt: new Date(),
     },
     $inc: { revision: 1 },
@@ -71,7 +72,7 @@ async function applyDefinitionEdit({ definitionId, baseRevision, content, editor
     credit &&
     (credit.id === current.authorId ||
       (current.contributors || []).some((c) => c.userId === credit.id));
-  if (credit && !alreadyCredited) {
+  if (credit?.id && !alreadyCredited) {
     update.$push = {
       contributors: { userId: credit.id, userTag: credit.tag, at: new Date() },
     };
@@ -293,6 +294,7 @@ async function rejectRequest(requestId, reviewer, reason) {
 }
 
 async function notifyRequester(client, request) {
+  if (!request.requesterId) return;
   try {
     const user = await client.users.fetch(request.requesterId);
     await user.send({ embeds: [buildDecisionDmEmbed(request)] });

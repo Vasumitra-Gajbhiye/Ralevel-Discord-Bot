@@ -1136,7 +1136,7 @@ discord.js repeats a request that timed out. Each DM carries a nonce, so Discord
 
 - Stored: user and server ID, the time, the time zone, the subject's ID, the choices and the last result. No name, centre, candidate number or notes.
 - Until **Turn on reminder** is pressed, the choice is only in the private preview.
-- Deleted when cancelled, a day after the exam, when the member leaves, and by `/privacy delete-my-data`. `/privacy status` explains what is kept in the same words for everyone, because its replies can be made public. `/study reminders` shows a member their own. MongoDB's own clean-up can take a minute or so more.
+- Deleted when cancelled, a day after the exam, when the bot finds that the member has left (see **Members who leave**), and by `/privacy delete-my-data`. `/privacy status` explains what is kept in the same words for everyone, because its replies can be made public. `/study reminders` shows a member their own. MongoDB's own clean-up can take a minute or so more.
 - The dashboard doesn't show reminders. Logs get an error's name and code only, because Discord's and MongoDB's messages can hold the time and zone.
 
 **To enable:** turn on **Exam reminders** in **Settings → Study tools**. Role access is under **Settings → Commands** (`study reminders`).
