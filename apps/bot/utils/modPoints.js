@@ -8,6 +8,9 @@
  * Each entry stores its own `expiresAt`, computed from the per-source
  * `expiryDays` setting when it is created, so changing the setting only
  * affects new infractions.
+ *
+ * Commands that award points run inside `withUserLock`, so two moderators acting
+ * on one user at once can't both work from the old total.
  */
 const {
   ModPoint,
@@ -22,6 +25,25 @@ const logModAction = require("./logModAction");
 const generateActionId = require("./generateId");
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+const userQueues = new Map();
+
+/**
+ * Run `task` once every earlier task for this user has finished. The queue is in
+ * memory, which is enough because only one bot process runs per server.
+ */
+function withUserLock(userId, task) {
+  const run = (userQueues.get(userId) ?? Promise.resolve()).then(task);
+  const settled = run.then(
+    () => {},
+    () => {},
+  );
+  userQueues.set(userId, settled);
+  settled.then(() => {
+    if (userQueues.get(userId) === settled) userQueues.delete(userId);
+  });
+  return run;
+}
 
 function getPointsConfig() {
   const raw = tryGetGuildConfig()?.moderation?.points || {};
@@ -175,11 +197,19 @@ async function recordPoints({
 }
 
 /**
- * Ban the user if the preview reached the threshold.
- * @returns {Promise<{ banned: boolean, error?: string, actionId?: string }>}
+ * Ban the user if the preview reached the threshold. Call this before the
+ * infraction itself: if `banned` is false, the caller still has to apply it, so
+ * that a failed ban never leaves the user unpunished. Log the ban with
+ * `logAutoBan` once the infraction is logged.
+ * @returns {Promise<{ banned: boolean, alreadyBanned?: boolean, error?: string, reason?: string }>}
  */
 async function enforceThreshold({ interaction, preview, user, userId, userTag, reason }) {
   if (!preview.enabled || preview.zone !== "ban") return { banned: false };
+
+  // Another moderator may have just banned them: don't DM or log it twice.
+  if (await banUser.isBanned(interaction.guild, userId).catch(() => false)) {
+    return { banned: true, alreadyBanned: true };
+  }
 
   const { config } = preview;
   const banReason = renderMessageTemplate(
@@ -206,8 +236,13 @@ async function enforceThreshold({ interaction, preview, user, userId, userTag, r
     console.error("[modPoints] auto-ban failed:", result.error);
     return { banned: false, error: result.error };
   }
+  return { banned: true, reason: banReason };
+}
 
-  const actionId = generateActionId();
+/** Log an auto-ban made by `enforceThreshold`. Does nothing if there was none. */
+async function logAutoBan({ interaction, preview, enforcement, userId, userTag }) {
+  if (!enforcement.banned || enforcement.alreadyBanned) return;
+  const { autoBan } = preview.config;
   const botUser = interaction.client.user;
   await logModAction({
     interaction,
@@ -216,13 +251,11 @@ async function enforceThreshold({ interaction, preview, user, userId, userTag, r
     moderatorTag: botUser.tag,
     moderatorId: botUser.id,
     action: "points-autoban",
-    reason: `${banReason} (triggered by ${interaction.user.tag})`,
-    actionId,
-    banAppealable: config.autoBan.appealable ? "Yes" : "No",
-    deletedMessages: config.autoBan.deleteMessages,
+    reason: `${enforcement.reason} (triggered by ${interaction.user.tag})`,
+    actionId: generateActionId(),
+    banAppealable: autoBan.appealable ? "Yes" : "No",
+    deletedMessages: autoBan.deleteMessages,
   });
-
-  return { banned: true, actionId };
 }
 
 async function voidPoints(filter, { reason, voidedBy }) {
@@ -274,7 +307,8 @@ async function backfillExpiry(config = getPointsConfig()) {
 function buildPointsField(preview, enforcement) {
   if (!preview.enabled) return null;
   let value = `+${preview.value} → **${preview.projected}/${preview.threshold}**`;
-  if (enforcement?.banned) value += "\n🔨 Threshold reached — user auto-banned.";
+  if (enforcement?.alreadyBanned) value += "\n🔨 This user is already banned.";
+  else if (enforcement?.banned) value += "\n🔨 Threshold reached — user auto-banned.";
   else if (enforcement?.error) value += `\n⚠️ Auto-ban failed: ${enforcement.error}`;
   else if (preview.zone === "notice") value += "\n⚠️ Ban notice sent.";
   return { name: "Points", value, inline: false };
@@ -293,6 +327,8 @@ module.exports = {
   buildInfractionDmExtra,
   recordPoints,
   enforceThreshold,
+  logAutoBan,
+  withUserLock,
   voidPoints,
   buildPointsField,
 };
